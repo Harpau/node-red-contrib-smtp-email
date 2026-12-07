@@ -1,0 +1,174 @@
+"use strict";
+
+// In-process SMTP fixtures for the Node-RED practice test. They listen on
+// 127.0.0.1 only, never deliver anything and use placeholder values only.
+
+const net = require("node:net");
+
+// Placeholder login used only by these fixtures.
+const FIXTURE_USER = "practice-user@example.invalid";
+const FIXTURE_PASS = "practice-placeholder-password";
+
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      server.removeListener("error", reject);
+      resolve(server.address().port);
+    });
+  });
+}
+
+function closeServer(server, sockets) {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+  });
+}
+
+// mode "auth": advertises AUTH PLAIN and requires it before MAIL.
+// mode "noauth": advertises no AUTH and relays without login.
+// Both reject every recipient whose address starts with "rejected".
+async function startSmtpFixture({ mode }) {
+  const connections = [];
+  const sockets = new Set();
+
+  const server = net.createServer((socket) => {
+    const record = {
+      index: connections.length,
+      openedAt: Date.now(),
+      verbs: [],
+      authAttempts: 0,
+      authenticated: false,
+      mailFrom: null,
+      rcptAccepted: [],
+      rcptRejected: [],
+      messages: [],
+      sawBinary: false,
+    };
+    connections.push(record);
+    sockets.add(socket);
+    socket.on("close", () => {
+      record.closedAt = Date.now();
+      sockets.delete(socket);
+    });
+    socket.on("error", () => {});
+    socket.write("220 fixture.example.invalid ESMTP practice fixture\r\n");
+
+    let pending = "";
+    let inData = false;
+
+    socket.on("data", (chunk) => {
+      // A TLS ClientHello against this plaintext fixture is binary data.
+      if (chunk.length > 0 && chunk[0] === 0x16 && record.verbs.length === 0) {
+        record.sawBinary = true;
+      }
+      pending += chunk.toString("latin1");
+
+      for (;;) {
+        if (inData) {
+          const end = pending.indexOf("\r\n.\r\n");
+          if (end === -1) {
+            return;
+          }
+          record.messages.push(Buffer.from(pending.slice(0, end), "latin1").toString("utf8"));
+          pending = pending.slice(end + 5);
+          inData = false;
+          socket.write("250 2.0.0 accepted by practice fixture\r\n");
+          continue;
+        }
+
+        const boundary = pending.indexOf("\r\n");
+        if (boundary === -1) {
+          return;
+        }
+        const line = pending.slice(0, boundary);
+        pending = pending.slice(boundary + 2);
+        const verb = line.split(/[ :]/)[0].toUpperCase();
+        // Only the verb is recorded: EHLO carries the local host name.
+        record.verbs.push(verb);
+
+        if (verb === "EHLO" || verb === "HELO") {
+          socket.write(mode === "auth"
+            ? "250-fixture.example.invalid\r\n250 AUTH PLAIN\r\n"
+            : "250 fixture.example.invalid\r\n");
+        } else if (verb === "AUTH") {
+          record.authAttempts += 1;
+          const [, method, value] = line.split(" ");
+          const expected = `\0${FIXTURE_USER}\0${FIXTURE_PASS}`;
+          const actual = Buffer.from(value || "", "base64").toString("utf8");
+          if (mode === "auth" && method === "PLAIN" && actual === expected) {
+            record.authenticated = true;
+            socket.write("235 2.7.0 Authentication successful\r\n");
+          } else {
+            socket.write("535 5.7.8 Authentication failed\r\n");
+          }
+        } else if (verb === "MAIL") {
+          if (mode === "auth" && !record.authenticated) {
+            socket.write("530 5.7.0 Authentication required\r\n");
+          } else {
+            record.mailFrom = (/<([^>]*)>/.exec(line) || [])[1] || line;
+            socket.write("250 2.1.0 sender ok\r\n");
+          }
+        } else if (verb === "RCPT") {
+          const address = (/<([^>]*)>/.exec(line) || [])[1] || line;
+          if (/^rejected/i.test(address)) {
+            record.rcptRejected.push(address);
+            socket.write("550 5.1.1 recipient rejected by practice fixture\r\n");
+          } else {
+            record.rcptAccepted.push(address);
+            socket.write("250 2.1.5 recipient ok\r\n");
+          }
+        } else if (verb === "DATA") {
+          if (record.rcptAccepted.length === 0) {
+            socket.write("503 5.5.1 no valid recipients\r\n");
+          } else {
+            inData = true;
+            socket.write("354 end data with <CR><LF>.<CR><LF>\r\n");
+          }
+        } else if (verb === "RSET" || verb === "NOOP") {
+          socket.write("250 2.0.0 ok\r\n");
+        } else if (verb === "QUIT") {
+          socket.end("221 2.0.0 closing connection\r\n");
+        } else {
+          socket.write("502 5.5.1 command not implemented\r\n");
+        }
+      }
+    });
+  });
+
+  const port = await listen(server);
+  return {
+    mode,
+    port,
+    connections,
+    mark() { return connections.length; },
+    since(mark) { return connections.slice(mark); },
+    close() { return closeServer(server, sockets); },
+  };
+}
+
+// Accepts connections but never sends the SMTP greeting.
+async function startSilentFixture() {
+  const connections = [];
+  const sockets = new Set();
+  const server = net.createServer((socket) => {
+    connections.push({ openedAt: Date.now() });
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    socket.on("error", () => {});
+  });
+  const port = await listen(server);
+  return {
+    mode: "silent",
+    port,
+    connections,
+    mark() { return connections.length; },
+    since(mark) { return connections.slice(mark); },
+    close() { return closeServer(server, sockets); },
+  };
+}
+
+module.exports = { FIXTURE_USER, FIXTURE_PASS, startSmtpFixture, startSilentFixture };

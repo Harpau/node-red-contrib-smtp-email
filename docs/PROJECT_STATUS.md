@@ -160,10 +160,10 @@ Comms-Websocket, mit drei In-Process-SMTP-Fixtures (AUTH PLAIN mit
 Teilablehnung, ohne AUTH, ohne Begruessung) und reinen Platzhalter-Zugangsdaten.
 Zwei erste Laeufe scheiterten an Annahmen des Harness (Form der
 `/nodes`-Antworten, zurueckbehaltene Status aus einer alten `flows.json`), nicht
-am Paket. Der Harness ist **nicht versioniert und nicht Teil von `npm test`**;
-die Liste ist ein dauerhafter Ergebnisnachweis und eine Vorlage fuer erneute
-Tests, kein Versprechen eines vorhandenen Testkommandos. Temporaere Dateien oder
-laufende Testdienste nicht voraussetzen; alle Testdienste wurden beendet.
+am Paket. Fuer 1.0.2 war der Harness **nicht versioniert**; seit dem
+7. Dezember 2026 liegt er als Kommando im Repository, siehe
+[Praxistest-Kommando](#praxistest-kommando). Die Liste bleibt der
+Ergebnisnachweis fuer 1.0.2. Alle Testdienste wurden beendet.
 
 Grenzen: Fuer 1.0.2 wurde Node-RED 5.0.9 unter Node.js 26 geprueft, nicht jede
 erlaubte Node-RED- oder Node.js-Version; Node.js 22 und 24 standen lokal nicht
@@ -171,6 +171,54 @@ zur Verfuegung. Die Fixtures bieten kein STARTTLS; TLS wurde nur als
 Protokollfehler gegen einen Klartext-Server geprueft. Fuer 1.0.1 war derselbe
 Szenarienkatalog am 16. September 2026 unter Node-RED 5.0.7 und Node.js 22.14.0
 bestanden worden.
+
+## Praxistest-Kommando
+
+Seit dem 7. Dezember 2026 ist der Harness unter `scripts/practice-test/`
+versioniert und als ein Kommando wiederholbar:
+
+```bash
+node scripts/practice-test/run.js
+```
+
+Es packt den Arbeitsbaum mit `npm pack`, installiert Node-RED (Standard:
+aktuelles `latest`, sonst `--node-red <version>`) und das Tarball in ein
+temporaeres Verzeichnis ausserhalb des Repositories, fuehrt die Szenarien aus,
+beendet alle Testdienste, entfernt das Verzeichnis und endet mit Exitcode 0
+oder 1. Optionen und Einordnung in den Release stehen in
+[RELEASING.md](RELEASING.md), Abschnitt 3. Das Kommando ist **nicht Teil von
+`npm test`** und laeuft **nicht in der CI**; es braucht Zugriff auf die
+npm-Registry. Ein npm-Skript dafuer gibt es bewusst nicht (Entscheidung vom
+7. Dezember 2026): `package.json` wird mit dem Paket ausgeliefert, ein Eintrag
+wuerde das Tarball aendern. Der Aufruf erfolgt direkt mit `node`.
+
+Es fuehrt die 13 Szenarien der Liste oben aus und zwei Regressionsfaelle, die
+bei der Vorbereitung von 1.0.3 hinzukamen, zusammen 98 Einzelpruefungen:
+
+14. Adresse mit Leerraum vor einem Domain-Punkt (GHSA-3q53-mvfw-q9v8): der
+    Envelope-Empfaenger traegt die vollstaendige Domain.
+15. Attachment-Feld, das sich nicht in Text wandeln laesst: Fehler an Ausgang 2
+    mit erhaltenem Ack-Token, Node-RED laeuft weiter und der naechste Versand
+    gelingt.
+
+Nachweis fuer das Kommando selbst vom 7. Dezember 2026, **kein Release-Test**:
+Gepackt wurde der Arbeitsbaum auf dem Stand 1.0.2; das Tarball war bytegleich
+mit dem veroeffentlichten 1.0.2 (`shasum` wie oben). Installiert wurde dazu
+Nodemailer 10.6.4 als neueste Version im Bereich `^10.2.1`. Unter Node.js
+26.12.1 bestanden alle 15 Szenarien mit 98 Einzelpruefungen gegen Node-RED
+5.0.10 und gegen 4.1.18. Der Kontrolllauf `--control` (Paket 1.0.2 mit
+Nodemailer 10.2.1) zeigte beide Fehler, die Szenario 14 und 15 abdecken. Ein
+voruebergehend in den Arbeitsbaum eingebauter Fehler (Versandfehler an
+Ausgang 1) liess Szenario 8 und 15 fehlschlagen und das Kommando mit Exitcode 1
+enden. Nach jedem Lauf, auch nach Abbruch per Signal, liefen keine Testdienste
+mehr und das temporaere Verzeichnis war entfernt.
+
+Grenzen: Das Kommando prueft nur die Node.js-Version, mit der es gestartet
+wird, und wurde nur unter macOS ausgefuehrt. Node-RED 4.0.0 startete unter
+Node.js 26.12.1 auch ohne dieses Paket nicht (`util.log is not a function`);
+die deklarierte Mindestversion ist damit lokal nicht geprueft. Die Fixtures
+bieten weiterhin kein STARTTLS. Die Sichtpruefung des Editors im Browser bleibt
+ein manueller Schritt mit `--serve`.
 
 ## Orientierung im Repository
 
@@ -181,11 +229,13 @@ bestanden worden.
 | `lib/mail-options.js` | Feldbasierte Send-Planung und Validierung |
 | `lib/smtp-transport.js` | Transport, Verbindungspruefung, Timeouts und sichere Fehler |
 | `test/` | Mit `npm test` reproduzierbare Tests; der Integrationstest erzeugt vorab einen TLS Secure Context |
+| `scripts/practice-test/` | Node-RED-Praxistest als Kommando (`run.js`), siehe [Praxistest-Kommando](#praxistest-kommando); nicht im npm-Paket, nicht Teil von `npm test` |
 | `examples/` | Importierbarer IMAP-Weiterleitungsflow mit Platzhaltern |
 | `.github/` | CI-Workflow und Dependabot-Konfiguration; nicht im npm-Paket |
 | [RELEASING.md](RELEASING.md) | Vorbereitung, Freigabe, Veroeffentlichung und Verifikation |
 
-`docs/`, `AGENTS.md` und `.github/` sind Repository-Dateien und gehoeren gemaess
-`package.json.files` nicht zum npm-Paket. Sie koennen ohne neue Paketversion
-gepflegt werden. Nach kuenftigen Releases diesen Stand mit Datum, Commit,
-Tests und tatsaechlich bestaetigtem Veroeffentlichungsstatus aktualisieren.
+`docs/`, `scripts/`, `AGENTS.md` und `.github/` sind Repository-Dateien und
+gehoeren gemaess `package.json.files` nicht zum npm-Paket. Sie koennen ohne
+neue Paketversion gepflegt werden. Nach kuenftigen Releases diesen Stand mit
+Datum, Commit, Tests und tatsaechlich bestaetigtem Veroeffentlichungsstatus
+aktualisieren.
