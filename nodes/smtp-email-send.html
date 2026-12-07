@@ -23,7 +23,9 @@
       htmlSource: { value: "msg" },
       htmlValue: { value: "email.html" },
       attachmentsSource: { value: "msg" },
-      attachmentsValue: { value: "email.attachments" }
+      attachmentsValue: { value: "email.attachments" },
+      allowFileAccess: { value: false },
+      allowUrlAccess: { value: false }
     },
     inputs: 1,
     outputs: 2,
@@ -119,6 +121,16 @@
     </select>
     <input type="text" id="node-input-attachmentsValue" style="width:calc(100% - 230px);">
   </div>
+  <div class="form-row">
+    <label for="node-input-allowFileAccess"><i class="fa fa-file-o"></i> Files</label>
+    <input type="checkbox" id="node-input-allowFileAccess" style="display:inline-block; width:auto; vertical-align:top;">
+    <span>Allow file paths in attachments</span>
+  </div>
+  <div class="form-row">
+    <label for="node-input-allowUrlAccess"><i class="fa fa-globe"></i> URLs</label>
+    <input type="checkbox" id="node-input-allowUrlAccess" style="display:inline-block; width:auto; vertical-align:top;">
+    <span>Allow URLs in attachments</span>
+  </div>
 </script>
 
 <script type="text/html" data-help-name="smtp-email send">
@@ -127,6 +139,14 @@
   <p>For messages from <code>imap email in</code>, defaults read subject, bodies and attachments from <code>msg.email</code>. Recipient fields are empty by default to avoid sending to original recipients by accident.</p>
   <p>Fixed string attachments are not interpreted; leave the field empty or read attachments from a <code>msg</code> path.</p>
   <p>Output 1 is reserved for successful sends. Output 2 is reserved for failed sends.</p>
+  <h3>Attachments</h3>
+  <p>The attachments path must resolve to an array of objects. Each object carries its data in <code>content</code> as a string or Buffer, with optional <code>filename</code>, <code>contentType</code>, <code>contentDisposition</code>, <code>contentTransferEncoding</code>, <code>cid</code>, <code>encoding</code>, <code>headers</code> and <code>raw</code>. Other keys are ignored. An entry with a value of the wrong type fails the message on output 2.</p>
+  <p>An entry can also name its data with <code>path</code> or <code>href</code>. The node then reads a file or fetches a URL from the Node-RED host and sends the result. Both are off by default, and such a message fails on output 2:</p>
+  <ul>
+    <li><b>Files</b> allows a file path in <code>path</code>.</li>
+    <li><b>URLs</b> allows an <code>http</code> or <code>https</code> URL in <code>href</code> or <code>path</code>, with optional <code>httpHeaders</code>.</li>
+  </ul>
+  <p>Enable an option only when the flow builds the attachment entries itself. If they come from outside, for example from a request body, the sender chooses which file or internal URL this host discloses. <code>data:</code> URIs carry their own data and need neither option.</p>
   <h3>Connection check</h3>
   <p>Each send node checks its SMTP connection when it starts, including after a deploy that restarts it following node, account or credential changes. Full deploys and Node-RED startup check all send nodes; partial deploys check the nodes that restart. Nodes sharing an account share a check while it is in progress; later starts check again.</p>
   <p>The check verifies connection, configured TLS settings and configured authentication without sending an email. Configured login values require successful authentication, including when the server does not advertise AUTH. Accounts without login values can use relays that do not require authentication.</p>

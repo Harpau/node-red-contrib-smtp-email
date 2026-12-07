@@ -142,7 +142,7 @@ Default field mapping:
 | `subject` | `msg` | `email.topic` | matches `imap email in` subject |
 | `text` | `msg` | `email.text` | plain text body |
 | `html` | `msg` | `email.html` | HTML body |
-| `attachments` | `msg` | `email.attachments` | must resolve to an array |
+| `attachments` | `msg` | `email.attachments` | array of attachment objects, see [Attachments](#attachments) |
 
 At least one recipient and either text or HTML content are required. A non-empty
 fixed string is not accepted for attachments; use a message path for attachment
@@ -157,6 +157,65 @@ For messages from `imap email in`, the default mapping already reads subject,
 body, HTML, reply-to and attachments from the documented `msg.email` structure.
 Recipient fields are intentionally empty by default so a flow does not send to
 the original recipients by accident.
+
+## Attachments
+
+The attachments path must resolve to an array of objects in
+[Nodemailer's attachment format](https://nodemailer.com/message/attachments).
+The node checks every entry before it connects and passes on these keys:
+
+| Key | Accepted value |
+| --- | --- |
+| `content` | string, Buffer or readable stream |
+| `filename` | string, or `false` to send no filename |
+| `contentType`, `contentDisposition`, `cid`, `encoding` | string |
+| `contentTransferEncoding` | string, or `false` to let Nodemailer choose |
+| `headers` | object whose values are strings or arrays of strings |
+| `raw` | string, Buffer or readable stream |
+| `path` | `data:` URI, or a file path or URL if enabled below |
+| `href` | `data:` URI, or a URL if enabled below |
+| `httpHeaders` | object with string values, sent with a URL request |
+
+Other keys are ignored, so the attachments of `imap email in` can be forwarded
+as they are. The node sends checked copies and leaves the entries in `msg`
+unchanged.
+
+A message fails on output 2 if an entry is not an object or a listed key has
+another type, for example with `Attachment 2: filename must be a string`.
+`content` and `raw` cannot be objects that name a file or URL. Nodemailer's
+`tls` option is rejected, so a message cannot switch off certificate validation
+for a URL request.
+
+### File and URL access
+
+With `path` or `href`, the Node-RED host reads a file or requests a URL and
+sends the result as the attachment. Both are disabled by default. A message
+that uses them fails on output 2 with `file paths are not enabled for this node`
+or `URLs are not enabled for this node`, before any file is read or request is
+made.
+
+| Node option | Flow property | Allows |
+| --- | --- | --- |
+| **Files** | `allowFileAccess` | a file path in `path` |
+| **URLs** | `allowUrlAccess` | an `http` or `https` URL in `href` or `path` |
+
+Enable an option only on a node whose attachment entries are built by the flow
+itself. If the entries come from outside, for example from an HTTP request
+body, a queue or a database, whoever supplies that data chooses the file or
+URL:
+
+- With file access, they can have any file sent that the Node-RED process can
+  read, including its settings and credential files.
+- With URL access, they can make the host request addresses that only it can
+  reach and have the responses sent.
+
+`data:` URIs carry their own data and need neither option. To attach a file
+without enabling file access, read it in the flow, for example with a
+`file in` node, and pass the Buffer as `content`.
+
+Send nodes saved before these options existed have both disabled. A flow that
+attaches by `path` or `href` needs the matching option enabled and a new
+deploy.
 
 ## IMAP Forwarding
 
@@ -237,6 +296,7 @@ values from your own environment inside Node-RED.
 - No IMAP acknowledge, delete, move or flag operation is included.
 - No direct dependency on `@compeso/node-red-contrib-imap-email`.
 - No OAuth2 support yet.
+- No attachments from file paths or URLs unless a send node enables them.
 - No real credentials, tokens or private endpoints are included in examples.
 
 ## Development Checks

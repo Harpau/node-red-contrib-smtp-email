@@ -92,6 +92,18 @@ function getFieldConfig(config) {
   }, {});
 }
 
+function isEnabled(value) {
+  return value === true || value === "true";
+}
+
+function getAttachmentAccess(config) {
+  // Nodes saved before these options existed have no value and stay closed.
+  return Object.freeze({
+    allowFileAccess: isEnabled(config.allowFileAccess),
+    allowUrlAccess: isEnabled(config.allowUrlAccess),
+  });
+}
+
 module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
   function SmtpEmailSendNode(config) {
     RED.nodes.createNode(this, config);
@@ -101,6 +113,7 @@ module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
     this.name = config.name;
     this.account = config.account;
     this.fieldConfig = getFieldConfig(config);
+    this.attachmentAccess = getAttachmentAccess(config);
     this.buildMailOptions = buildMailOptions;
     this.sentCount = 0;
     this.failedCount = 0;
@@ -126,9 +139,11 @@ module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
           msg,
           account: accountNode,
           fieldConfig: node.fieldConfig,
+          attachmentAccess: node.attachmentAccess,
         });
         transport = createSmtpTransport({
           account: accountNode,
+          attachmentAccess: node.attachmentAccess,
           transportFactory: runtimeOptions.transportFactory,
         });
         setStatus(node, "sending");

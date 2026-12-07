@@ -72,7 +72,94 @@ test("buildMailOptions maps configured msg paths and fixed strings", () => {
     html: "<p>IMAP HTML</p>",
     attachments: [attachment],
   });
-  assert.equal(mailOptions.attachments[0], attachment);
+});
+
+test("buildMailOptions passes attachments as checked copies and keeps msg unchanged", () => {
+  const content = Buffer.from("hello");
+  const attachment = { filename: "note.txt", content, checksum: "parser metadata" };
+  const attachments = [attachment];
+  const msg = createImapMessage({ attachments });
+
+  const mailOptions = buildMailOptions({
+    msg,
+    account: {},
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
+  });
+
+  assert.deepEqual(mailOptions.attachments, [{ filename: "note.txt", content }]);
+  assert.notEqual(mailOptions.attachments, attachments);
+  assert.notEqual(mailOptions.attachments[0], attachment);
+  assert.equal(mailOptions.attachments[0].content, content);
+
+  // Nodemailer rewrites the entries it is given; those must not be the caller's.
+  mailOptions.attachments[0].filename = "changed.txt";
+  mailOptions.attachments.push({ content: "added" });
+
+  assert.equal(msg.email.attachments, attachments);
+  assert.deepEqual(attachments, [attachment]);
+  assert.deepEqual(attachment, { filename: "note.txt", content, checksum: "parser metadata" });
+});
+
+test("buildMailOptions rejects malformed attachment entries", () => {
+  const build = (attachments) => buildMailOptions({
+    msg: createImapMessage({ attachments }),
+    account: {},
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
+  });
+
+  assert.throws(() => build([null]), /^Error: Attachment 1 must be an object$/);
+  assert.throws(
+    () => build([{ content: "ok" }, { filename: "note.txt", content: { path: "/placeholder/secret" } }]),
+    /^Error: Attachment 2: content must be a string, a Buffer or a readable stream$/,
+  );
+  assert.throws(
+    () => build(JSON.parse('[{"content":"hi","contentTransferEncoding":{"toString":1}}]')),
+    /^Error: Attachment 1: contentTransferEncoding must be a string or false$/,
+  );
+});
+
+test("buildMailOptions refuses file and URL attachments unless access is enabled", () => {
+  const fileAttachment = { path: "/placeholder/reports/report.pdf" };
+  const urlAttachment = { href: "https://files.example.invalid/report.pdf" };
+  const build = (attachments, attachmentAccess) => buildMailOptions({
+    msg: createImapMessage({ attachments }),
+    account: {},
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
+    attachmentAccess,
+  });
+
+  assert.throws(() => build([fileAttachment]), /^Error: Attachment 1: file paths are not enabled for this node$/);
+  assert.throws(() => build([urlAttachment]), /^Error: Attachment 1: URLs are not enabled for this node$/);
+  assert.throws(
+    () => build([fileAttachment], { allowFileAccess: false, allowUrlAccess: true }),
+    /^Error: Attachment 1: file paths are not enabled for this node$/,
+  );
+  assert.throws(
+    () => build([urlAttachment], { allowFileAccess: true, allowUrlAccess: false }),
+    /^Error: Attachment 1: URLs are not enabled for this node$/,
+  );
+
+  assert.deepEqual(
+    build([fileAttachment, urlAttachment], { allowFileAccess: true, allowUrlAccess: true }).attachments,
+    [fileAttachment, urlAttachment],
+  );
+});
+
+test("buildMailOptions never copies access switches from msg into mail options", () => {
+  const msg = createImapMessage({ attachments: [{ filename: "note.txt", content: "hello", disableFileAccess: false }] });
+  msg.disableFileAccess = false;
+  msg.disableUrlAccess = false;
+  msg.allowFileAccess = true;
+  msg.email.allowUrlAccess = true;
+
+  const mailOptions = buildMailOptions({
+    msg,
+    account: {},
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
+  });
+
+  assert.deepEqual(Object.keys(mailOptions).sort(), ["attachments", "html", "replyTo", "subject", "text", "to"]);
+  assert.deepEqual(mailOptions.attachments, [{ filename: "note.txt", content: "hello" }]);
 });
 
 test("buildMailOptions does not use legacy msg.to msg.payload or mode automatically", () => {

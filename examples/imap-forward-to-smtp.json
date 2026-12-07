@@ -61,6 +61,8 @@
     "htmlValue": "email.html",
     "attachmentsSource": "msg",
     "attachmentsValue": "email.attachments",
+    "allowFileAccess": false,
+    "allowUrlAccess": false,
     "wires": [
       [
         "imap-email-ack"

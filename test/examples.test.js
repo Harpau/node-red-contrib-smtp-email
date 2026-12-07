@@ -82,6 +82,9 @@ test("IMAP forwarding example wires SMTP success to ack and failure away from ac
   assert.equal(smtpSend.htmlValue, "email.html");
   assert.equal(smtpSend.attachmentsSource, "msg");
   assert.equal(smtpSend.attachmentsValue, "email.attachments");
+  // Forwarded attachments carry their content; the example needs no host access.
+  assert.equal(smtpSend.allowFileAccess, false);
+  assert.equal(smtpSend.allowUrlAccess, false);
   assert.equal(nodesById.get("imap-email-ack").type, "imap-email ack");
 
   assert.deepEqual(nodesById.get("imap-email-in").wires, [["smtp-forward-send"]]);

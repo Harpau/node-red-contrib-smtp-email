@@ -231,6 +231,25 @@ test("smtp send editor exposes field source defaults instead of mode defaults", 
   }
 });
 
+test("smtp send editor offers file and URL access for attachments switched off", () => {
+  const registryNodes = getRegistryNodes();
+  const htmlPath = getHtmlPathForRuntimePath(registryNodes["smtp-email send"]);
+  const htmlSource = readProjectFile(htmlPath);
+  const editorRegistrationSource = getEditorRegistrationSource(htmlSource, "smtp-email send");
+
+  for (const option of ["allowFileAccess", "allowUrlAccess"]) {
+    assert.match(editorRegistrationSource, new RegExp(`${option}:\\s*{\\s*value:\\s*false\\s*}`));
+    assert.match(htmlSource, new RegExp(`<input type="checkbox" id="node-input-${option}"`));
+    assert.match(htmlSource, new RegExp(`<label for="node-input-${option}">`));
+  }
+
+  const helpSource = htmlSource.split('data-help-name="smtp-email send">')[1];
+
+  for (const text of ["<code>path</code>", "<code>href</code>", "<b>Files</b>", "<b>URLs</b>", "off by default"]) {
+    assert.ok(helpSource.includes(text), `node help must mention ${text}`);
+  }
+});
+
 test("smtp account editor keeps credentials out of defaults", () => {
   const registryNodes = getRegistryNodes();
   const htmlPath = getHtmlPathForRuntimePath(registryNodes["smtp-email account"]);

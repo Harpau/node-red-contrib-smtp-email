@@ -427,6 +427,8 @@ test("smtp send node sends mapped fields through an injected transport", async (
       user: "test-user",
       pass: "test-password",
     },
+    disableFileAccess: true,
+    disableUrlAccess: true,
   });
   assert.deepEqual(capturedMailOptions, {
     to: "new-recipient@example.invalid",
@@ -439,7 +441,9 @@ test("smtp send node sends mapped fields through an injected transport", async (
     html: "<p>IMAP HTML</p>",
     attachments: [attachment],
   });
-  assert.equal(capturedMailOptions.attachments[0], attachment);
+  // Nodemailer receives a copy, the message keeps its own attachment object.
+  assert.notEqual(capturedMailOptions.attachments[0], attachment);
+  assert.equal(msg.email.attachments[0], attachment);
   assert.equal(transportClosed, true);
   assert.deepEqual(sentMessages, [[msg, null]]);
   assert.deepEqual(doneCalls, [undefined]);
@@ -730,6 +734,160 @@ test("smtp send node routes attachment string configuration errors to failure ou
   assert.deepEqual(doneCalls, [undefined]);
   assert.deepEqual(node.statusCalls, [STATUS_CONNECTING, failedStatus("failed 1")]);
   assert.match(msg.smtpEmail.error, /Attachments cannot be configured as a fixed string/);
+});
+
+const FILE_ATTACHMENT = Object.freeze({ path: "/placeholder/reports/report.pdf" });
+const URL_ATTACHMENT = Object.freeze({ href: "https://files.example.invalid/report.pdf" });
+const FILE_REFUSED = "Attachment 1: file paths are not enabled for this node";
+const URL_REFUSED = "Attachment 1: URLs are not enabled for this node";
+
+async function sendAttachments({ config = {}, attachments, prepare = () => {} }) {
+  const ackToken = { id: "ack-token" };
+  const result = { transports: 0 };
+  const node = createSendNode({
+    accountNode: createAccountNode(),
+    config: { toSource: "str", toValue: "recipient@example.invalid", ...config },
+    transportFactory(transportOptions) {
+      result.transports += 1;
+      result.access = [transportOptions.disableFileAccess, transportOptions.disableUrlAccess];
+
+      return {
+        async sendMail(mailOptions) {
+          result.mailOptions = mailOptions;
+          return { messageId: "message-id" };
+        },
+      };
+    },
+  });
+  const msg = createImapMessage({ ackToken, attachments });
+  prepare(msg);
+  const { sentMessages, doneCalls } = await runInput(node, msg);
+
+  assert.equal(sentMessages.length, 1);
+  assert.deepEqual(doneCalls, [undefined]);
+  assert.equal(msg.imap.ackToken, ackToken);
+  assert.equal(msg.email.attachments, attachments);
+  assert.equal(sentMessages[0][0] || sentMessages[0][1], msg);
+
+  return { ...result, node, output: sentMessages[0][0] ? 1 : 2, error: msg.smtpEmail.error };
+}
+
+test("smtp send node refuses file and URL attachments by default without creating a transport", async () => {
+  const cases = [
+    [FILE_ATTACHMENT, FILE_REFUSED],
+    [URL_ATTACHMENT, URL_REFUSED],
+    [{ path: URL_ATTACHMENT.href }, URL_REFUSED],
+  ];
+
+  for (const [attachment, expectedError] of cases) {
+    const result = await sendAttachments({ attachments: [attachment] });
+
+    assert.equal(result.output, 2);
+    assert.equal(result.error, expectedError);
+    assert.equal(result.transports, 0);
+    assert.equal(result.node.failedCount, 1);
+    assert.deepEqual(result.node.statusCalls, [STATUS_CONNECTING, failedStatus("failed 1")]);
+  }
+});
+
+test("smtp send node keeps Nodemailer closed for inline attachments", async () => {
+  const content = Buffer.from("hello");
+  const result = await sendAttachments({ attachments: [{ filename: "note.txt", content }] });
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.access, [true, true]);
+  assert.deepEqual(result.mailOptions.attachments, [{ filename: "note.txt", content }]);
+});
+
+test("smtp send node opens file and URL access separately through its settings", async () => {
+  const both = [FILE_ATTACHMENT, URL_ATTACHMENT];
+  const open = await sendAttachments({ config: { allowFileAccess: true, allowUrlAccess: true }, attachments: both });
+
+  assert.equal(open.output, 1);
+  assert.deepEqual(open.access, [false, false]);
+  assert.deepEqual(open.mailOptions.attachments, both);
+
+  const filesOnly = { allowFileAccess: true, allowUrlAccess: false };
+  const file = await sendAttachments({ config: filesOnly, attachments: [FILE_ATTACHMENT] });
+  assert.equal(file.output, 1);
+  assert.deepEqual(file.access, [false, true]);
+  assert.equal((await sendAttachments({ config: filesOnly, attachments: [URL_ATTACHMENT] })).error, URL_REFUSED);
+
+  const urlsOnly = { allowFileAccess: false, allowUrlAccess: true };
+  const url = await sendAttachments({ config: urlsOnly, attachments: [URL_ATTACHMENT] });
+  assert.equal(url.output, 1);
+  assert.deepEqual(url.access, [true, false]);
+  assert.equal((await sendAttachments({ config: urlsOnly, attachments: [FILE_ATTACHMENT] })).error, FILE_REFUSED);
+});
+
+test("smtp send node reads only true as an enabled access setting", async () => {
+  const asText = await sendAttachments({
+    config: { allowFileAccess: "true", allowUrlAccess: "true" },
+    attachments: [FILE_ATTACHMENT, URL_ATTACHMENT],
+  });
+  assert.equal(asText.output, 1);
+  assert.deepEqual(asText.access, [false, false]);
+
+  // Includes nodes saved before the settings existed: no value means closed.
+  for (const value of [undefined, null, false, "false", "", "yes", 1, {}]) {
+    const config = { allowFileAccess: value, allowUrlAccess: value };
+
+    assert.equal((await sendAttachments({ config, attachments: [FILE_ATTACHMENT] })).error, FILE_REFUSED);
+    assert.equal((await sendAttachments({ config, attachments: [URL_ATTACHMENT] })).error, URL_REFUSED);
+    assert.deepEqual((await sendAttachments({ config, attachments: [{ content: "inline" }] })).access, [true, true]);
+  }
+});
+
+test("smtp send node does not let a message open file or URL access", async () => {
+  const prepare = (msg) => {
+    Object.assign(msg, { allowFileAccess: true, allowUrlAccess: true, disableFileAccess: false, disableUrlAccess: false });
+    Object.assign(msg.email, { allowFileAccess: true, allowUrlAccess: true });
+  };
+  const switches = { allowFileAccess: true, allowUrlAccess: true, disableFileAccess: false, disableUrlAccess: false };
+
+  const file = await sendAttachments({ attachments: [{ ...FILE_ATTACHMENT, ...switches }], prepare });
+  assert.equal(file.error, FILE_REFUSED);
+  assert.equal(file.transports, 0);
+
+  const url = await sendAttachments({ attachments: [{ ...URL_ATTACHMENT, ...switches }], prepare });
+  assert.equal(url.error, URL_REFUSED);
+  assert.equal(url.transports, 0);
+
+  const inline = await sendAttachments({ attachments: [{ content: "inline", ...switches }], prepare });
+  assert.equal(inline.output, 1);
+  assert.deepEqual(inline.access, [true, true]);
+  assert.deepEqual(inline.mailOptions.attachments, [{ content: "inline" }]);
+  assert.equal(inline.mailOptions.disableFileAccess, undefined);
+  assert.equal(inline.mailOptions.disableUrlAccess, undefined);
+});
+
+test("smtp send node routes malformed attachment entries to the failure output", async () => {
+  const cases = [
+    [[null], "Attachment 1 must be an object"],
+    [["report.pdf"], "Attachment 1 must be an object"],
+    [[{ content: "ok" }, { filename: 5, content: "x" }], "Attachment 2: filename must be a string"],
+    [[{ filename: "a.txt", content: { path: FILE_ATTACHMENT.path } }],
+      "Attachment 1: content must be a string, a Buffer or a readable stream"],
+    // These three ended the process inside older Nodemailer versions.
+    [JSON.parse('[{"content":"hi","contentTransferEncoding":{"toString":1}}]'),
+      "Attachment 1: contentTransferEncoding must be a string or false"],
+    [JSON.parse('[{"content":"hi","headers":{"X-Note":{"value":{"toString":1}}}}]'),
+      "Attachment 1: headers must be an object with string values"],
+    [JSON.parse('[{"content":"hi","contentDisposition":{"value":{"toString":1}}}]'),
+      "Attachment 1: contentDisposition must be a string"],
+  ];
+
+  for (const [attachments, expectedError] of cases) {
+    // Malformed entries fail the same way on a node that allows files and URLs.
+    for (const config of [{}, { allowFileAccess: true, allowUrlAccess: true }]) {
+      const result = await sendAttachments({ config, attachments });
+
+      assert.equal(result.output, 2);
+      assert.equal(result.error, expectedError);
+      assert.equal(result.transports, 0);
+      assert.equal(result.node.failedCount, 1);
+    }
+  }
 });
 
 test("smtp send node routes transport errors to failure output with sanitized text", async () => {

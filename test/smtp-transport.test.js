@@ -84,7 +84,58 @@ test("createSmtpTransport uses the injected transport factory", () => {
     tls: {
       rejectUnauthorized: true,
     },
+    disableFileAccess: true,
+    disableUrlAccess: true,
   });
+});
+
+test("createSmtpTransport lets Nodemailer read files or URLs only for an explicit true", () => {
+  const account = { host: "smtp.example.invalid", port: 587 };
+  const accessFlags = (attachmentAccess) => {
+    let options;
+
+    createSmtpTransport({
+      account,
+      attachmentAccess,
+      transportFactory(value) {
+        options = value;
+        return {};
+      },
+    });
+
+    return [options.disableFileAccess, options.disableUrlAccess];
+  };
+
+  for (const closed of [undefined, null, {}, { allowFileAccess: false, allowUrlAccess: false },
+    { allowFileAccess: "true", allowUrlAccess: 1 }]) {
+    assert.deepEqual(accessFlags(closed), [true, true]);
+  }
+
+  assert.deepEqual(accessFlags({ allowFileAccess: true }), [false, true]);
+  assert.deepEqual(accessFlags({ allowUrlAccess: true }), [true, false]);
+  assert.deepEqual(accessFlags({ allowFileAccess: true, allowUrlAccess: true }), [false, false]);
+});
+
+test("account settings cannot change the file and URL access of a transport", () => {
+  let options;
+
+  createSmtpTransport({
+    account: {
+      host: "smtp.example.invalid",
+      port: 587,
+      disableFileAccess: false,
+      disableUrlAccess: false,
+      allowFileAccess: true,
+      allowUrlAccess: true,
+    },
+    transportFactory(value) {
+      options = value;
+      return {};
+    },
+  });
+
+  assert.equal(options.disableFileAccess, true);
+  assert.equal(options.disableUrlAccess, true);
 });
 
 test("sanitizeErrorMessage redacts configured secrets", () => {

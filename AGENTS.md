@@ -103,6 +103,10 @@ Wenn `from` leer bleibt, wird die Default-Absenderadresse des SMTP-Accounts verw
 
 `attachments` darf per `msg`-Pfad auf ein Array zeigen. Ein nicht-leerer fester String ist fuer Attachments nicht zulaessig und muss mit einer klaren Fehlermeldung abbrechen.
 
+Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen. `lib/attachments.js` prueft deshalb jeden Eintrag vor dem Verbindungsaufbau und uebergibt Nodemailer nur typgepruefte Kopien der in README.md genannten Schluessel; alle anderen Schluessel entfallen, `tls` wird abgelehnt. Ein fehlerhafter Eintrag bricht mit einer klaren Fehlermeldung ab, die keine Werte aus dem Eintrag wiederholt.
+
+Datei- und URL-Zugriff ueber `path` und `href` ist standardmaessig gesperrt, auch fuer vor dieser Option gespeicherte Nodes. Freigeben laesst er sich nur je Send-Node ueber die Optionen `allowFileAccess` und `allowUrlAccess`. Zusaetzlich setzt der Versandtransport Nodemailers `disableFileAccess` und `disableUrlAccess`, solange die jeweilige Option nicht aktiv ist.
+
 Falls die empfangene Message keine ausreichend strukturierte Mail fuer die konfigurierte Feldbelegung enthaelt, muss der Node mit einer klaren Fehlermeldung abbrechen.
 
 Ausgabe bei Erfolg:
@@ -190,6 +194,7 @@ Bei fehlgeschlagenem Versand darf die Message nicht versehentlich an den Ack-Pfa
 - Zugangsdaten, Tokens und private Endpunkte duerfen nicht in Tests, Beispielen, Dokumentation oder Logs stehen.
 - Fehlermeldungen muessen so formuliert sein, dass keine SMTP-Zugangsdaten offengelegt werden.
 - Beispiele muessen Platzhalter-Domains und Platzhalter-Adressen verwenden.
+- Die Typpruefung der Attachment-Eintraege und die Standardsperre fuer Datei- und URL-Zugriff nicht ohne neuen Auftrag lockern. Message-Daten duerfen diese Sperre nie aufheben koennen.
 
 ## Testregeln
 
@@ -226,6 +231,7 @@ Tests muessen insbesondere abdecken:
 - Erfolgspfad mit unveraendertem `msg.imap.ackToken`
 - Fehlerpfad ohne versehentliches Ack
 - Attachments
+- Typpruefung der Attachment-Eintraege sowie gesperrter und freigegebener Datei- und URL-Zugriff, auch mit echtem Nodemailer gegen lokale Fixtures
 - CC, BCC und Reply-To
 - keine Zugangsdaten in Fehlern oder Logs
 
