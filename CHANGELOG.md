@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.3 (2026-12-07)
+
+### Security
+
+- Update Nodemailer from `^10.2.1` to `^10.6.4`. Nodemailer versions before
+  10.4.1 contain further address handling defects (GHSA-3q53-mvfw-q9v8,
+  GHSA-2g53-87p2-4qq8) where a crafted address in `to`, `cc` or `bcc` could
+  be delivered to a different domain than a standards-based reader of that
+  address derives. Recipient fields may be read from `msg` paths, including
+  headers of received email.
+- Nodemailer versions before 10.6.2 could end the Node.js process, and with
+  it Node-RED, when an attachment entry held a value that cannot be converted
+  to text, for example an object as `contentTransferEncoding`. This affects
+  flows that build the attachment array from untrusted structured data such
+  as parsed JSON. Such a message now fails on output 2.
+- The new range also includes the fix for GHSA-w5r8-mmxv-957g (Nodemailer
+  10.6.3), which concerns the `attachDataUrls` option that this package does
+  not set.
+- At release time these advisories were published in the Nodemailer
+  repository but not yet in the GitHub Advisory Database, so `npm audit` did
+  not report them for older Nodemailer versions.
+- No runtime code of this package changed. Node.js `>=22.0.0` and Node-RED
+  `>=4.0.0` remain required.
+
 ## 1.0.2 (2026-10-25)
 
 ### Security
