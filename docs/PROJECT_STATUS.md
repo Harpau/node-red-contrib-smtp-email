@@ -113,6 +113,75 @@ Bei weiteren Aenderungen besonders erhalten:
   und Ergebnisse geschlossener Instanzen werden ignoriert.
 - Credentials bleiben Node-RED-Credentials. Verbindungsstatus verwendet feste
   Fehlerkategorien; keine rohen SMTP-Fehler oder Zugangsdaten anzeigen.
+- Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen.
+  `lib/attachments.js` prueft jeden Eintrag vor dem Verbindungsaufbau und gibt
+  Nodemailer nur typgepruefte Kopien der in der README genannten Schluessel.
+  Andere Schluessel entfallen; `tls` sowie Objekte in `content` oder `raw`
+  werden abgelehnt. Fehler gehen an Ausgang 2, mit Meldungen, die keine Werte
+  aus dem Eintrag wiederholen.
+- Datei- und URL-Zugriff ueber `path` und `href` ist standardmaessig gesperrt,
+  auch fuer Send-Nodes, die vor dieser Option gespeichert wurden. Freigegeben
+  wird je Send-Node ueber `allowFileAccess` und `allowUrlAccess`. Solange eine
+  Option aus ist, setzt der Versandtransport zusaetzlich Nodemailers
+  `disableFileAccess` bzw. `disableUrlAccess`; Message-Daten koennen die Sperre
+  nicht aufheben. Inline-`content` und `data:`-URIs brauchen keine Freigabe.
+  Entscheidung vom 7. Dezember 2026: sicherer Standard fuer alle Nodes statt
+  Bestandsschutz fuer bereits gespeicherte, dafuer ein Major-Sprung.
+
+## Vorbereitung 2.0.0 (nicht veroeffentlicht)
+
+Stand **7. Dezember 2026**: Version 2.0.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht. Dieser Abschnitt haelt die Pruefergebnisse der
+Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn der bestaetigte
+Release-Stand am Anfang dieses Dokuments.
+
+2.0.0 bringt die Attachment-Pruefung und die Standardsperre fuer Datei- und
+URL-Zugriff aus dem vorigen Abschnitt. Flows, die Attachments per `path` oder
+`href` anhaengen, schlagen damit fehl, bis die Freigabe am Send-Node gesetzt
+ist; deshalb der Major-Sprung. Basis ist der Release-Commit 1.0.3 (`27814e0`,
+Tag `v1.0.3`, Nodemailer `^10.6.4`). Waehrend der Pruefungen war 1.0.3 getaggt,
+aber noch nicht auf npm (`latest` war 1.0.2); spaeter am selben Tag stand
+`latest` auf 1.0.3.
+
+Am 7. Dezember 2026 erfolgreich, unter Node.js 26.12.1 auf macOS:
+
+- `npm install`, `npm test`: **108 Tests** mit Nodemailer 10.6.4, darunter elf
+  mit echtem Nodemailer gegen lokale Testserver (sechs davon neu, fuer den
+  Datei- und URL-Zugriff). Vor dem Wechsel auf die Basis 1.0.3 bestand dieselbe
+  Suite auch mit Nodemailer 10.2.1 und 10.6.3.
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leer. Die
+  Advisories im Nodemailer-Repository nennen keine Korrektur oberhalb von
+  10.6.3.
+- `npm run pack:check`: **12 Paketdateien**, neu ist `lib/attachments.js`.
+- Kandidat `compeso-node-red-contrib-smtp-email-2.0.0.tgz`: 17.144 Bytes,
+  `shasum` `5f06a0443f2ee19d58bcb76a21a7ac381ab650dc`. Die Pruefsumme gilt nur,
+  solange keine Paketdatei geaendert wird; schon ein anderes Datum im Changelog
+  ergibt ein anderes Tarball.
+- Praxistest mit diesem Tarball und dem Praxistest-Kommando aus Pull Request
+  #8 (`scripts/practice-test/`, zu diesem Zeitpunkt noch nicht auf `main`):
+  15 Szenarien mit 98 Einzelpruefungen gegen Node-RED 5.0.10 bestanden.
+- Derselbe Praxistest, um vier Attachment-Szenarien ergaenzt (zusammen 19
+  Szenarien, 166 Einzelpruefungen): gegen Node-RED 5.0.10 und 4.1.18 bestanden,
+  jeweils mit Nodemailer 10.6.4. Die vier Szenarien: Dateipfad und URL an einem
+  Node ohne Freigabe (auch ohne gespeicherte Einstellung), Freigabe Files,
+  Freigabe URLs, fehlerhafter Eintrag mit Rueckkehr zum Node ohne Freigabe.
+- Kontrolllauf gegen das veroeffentlichte Paket 1.0.2 mit Nodemailer 10.2.1:
+  die Fehler waren sichtbar. Datei und URL wurden ohne Freigabe zugestellt, und
+  ein Dateipfad mit Null-Byte beendete Node-RED.
+- Editor unter Node-RED 5.0.10 im Browser: registrierte Paketversion 2.0.0,
+  Palette, Bearbeitungsdialog mit beiden Checkboxen (aus bei einem Node ohne
+  gespeicherte Einstellung) und Node-Hilfe geprueft; dabei wurde nichts
+  deployt.
+
+Grenzen: Die Szenarien 16 bis 19 liefen aus einer um sie ergaenzten Kopie des
+Praxistest-Kommandos; im Repository stehen sie erst, wenn diese Ergaenzung
+uebernommen ist. Lokal geprueft wurde nur unter Node.js 26.12.1 auf macOS;
+Node.js 22 und 24 deckt erst die CI des Pull Requests ab. Die Fixtures bieten
+weiterhin kein STARTTLS.
+
+Offen nach dem Merge: Tag `v2.0.0`, GitHub-Release, npm-Publish und
+Katalogaktualisierung, jeweils erst nach ausdruecklicher Freigabe.
 
 ## Nachgewiesene Tests fuer 1.0.2
 
@@ -179,6 +248,7 @@ bestanden worden.
 | `nodes/smtp-email-account.js` und `.html` | Account-Konfiguration und Node-RED-Credentials |
 | `nodes/smtp-email-send.js` und `.html` | Versand, Statusprioritaet, Editor und Hilfe |
 | `lib/mail-options.js` | Feldbasierte Send-Planung und Validierung |
+| `lib/attachments.js` | Typpruefung der Attachment-Eintraege, Sperre fuer Datei- und URL-Zugriff |
 | `lib/smtp-transport.js` | Transport, Verbindungspruefung, Timeouts und sichere Fehler |
 | `test/` | Mit `npm test` reproduzierbare Tests; der Integrationstest erzeugt vorab einen TLS Secure Context |
 | `examples/` | Importierbarer IMAP-Weiterleitungsflow mit Platzhaltern |

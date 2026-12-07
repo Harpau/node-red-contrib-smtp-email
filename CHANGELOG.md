@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0 (2026-12-07)
+
+### Breaking
+
+- Attachments no longer read files or fetch URLs unless the send node allows
+  it. An entry with `path` or `href` fails on output 2 until **Files**
+  (`allowFileAccess`) or **URLs** (`allowUrlAccess`) is enabled on that node
+  and the flow is deployed. Send nodes saved by earlier versions have both
+  disabled. Inline `content` and `data:` URIs are not affected, so forwarding
+  from `imap email in` needs no change.
+- Attachment entries are checked before the node connects. An entry that is
+  not an object, or a value of the wrong type, fails on output 2 with a
+  message such as `Attachment 2: filename must be a string`. `content` and
+  `raw` no longer accept objects that name a file or URL, `headers` accepts
+  strings and arrays of strings only, and Nodemailer's `tls` option is
+  rejected.
+
+### Security
+
+- Attachment entries taken from untrusted data, for example a request body,
+  could make the Node-RED host send any file it can read, or request URLs
+  that only it can reach and send the responses. Both now need the options
+  above. While an option is off, the transport also sets Nodemailer's
+  `disableFileAccess` or `disableUrlAccess`.
+- A null byte in an attachment `path` ended the Node.js process, and with it
+  Node-RED, with Nodemailer 10.2.1, 10.6.3 and 10.6.4. Such a path now fails
+  on output 2.
+
+### Changed
+
+- The node passes checked copies of the supported attachment keys to
+  Nodemailer. Other keys are dropped and the entries in `msg` stay unchanged.
+- Nodemailer `^10.6.4`, Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain
+  required.
+
 ## 1.0.3 (2026-12-07)
 
 ### Security
