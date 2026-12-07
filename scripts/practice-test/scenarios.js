@@ -2,15 +2,16 @@
 
 // Scenario catalogue of the Node-RED practice test. Scenarios 1 to 13 follow
 // the list in docs/PROJECT_STATUS.md; 14 and 15 are regression cases added for
-// release 1.0.3. They run in this order against one runtime and build on each
-// other: later ones rely on the flow, the stored credentials and the send
-// counters left by earlier ones.
+// release 1.0.3, 16 to 19 cover the attachment checks of release 2.0.0. They
+// run in this order against one runtime and build on each other: later ones
+// rely on the flow, the stored credentials and the send counters left by
+// earlier ones.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { FIXTURE_USER, FIXTURE_PASS } = require("./fixtures");
+const { FIXTURE_USER, FIXTURE_PASS, HOST_FILE_BODY, URL_BODY } = require("./fixtures");
 const { HarnessError, sleep, waitUntil } = require("./runtime");
 
 const WRONG_PASS = "practice-wrong-password";
@@ -31,6 +32,13 @@ const IDS = Object.freeze({
     addr: "a1b2c3d4e5f60013",
     hostile: "a1b2c3d4e5f60014",
     plain: "a1b2c3d4e5f60015",
+    attfile: "a1b2c3d4e5f60016",
+    atturl: "a1b2c3d4e5f60017",
+    atturlpath: "a1b2c3d4e5f60018",
+    attnested: "a1b2c3d4e5f60019",
+    attnul: "a1b2c3d4e5f6001a",
+    atttls: "a1b2c3d4e5f6001b",
+    attbad: "a1b2c3d4e5f6001c",
   }),
 });
 const BOTH = Object.freeze([IDS.sendA, IDS.sendB]);
@@ -46,6 +54,19 @@ const ALLOWED_STATUS = [
 ];
 
 const sameJson = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected);
+
+// Where the attachment scenarios point `path` and `href`. Set once per run, so
+// that every deploy carries the same function node.
+const sources = { file: "", url: "" };
+// Number of debug events before scenario 16, the first attachment scenario.
+let attachmentDebugStart = 0;
+
+const FILE_REFUSED = "Attachment 1: file paths are not enabled for this node";
+const URL_REFUSED = "Attachment 1: URLs are not enabled for this node";
+const FILES_ONLY = Object.freeze({ allowFileAccess: true, allowUrlAccess: false });
+const URLS_ONLY = Object.freeze({ allowFileAccess: false, allowUrlAccess: true });
+
+const carries = (data, body) => data.replace(/\r\n/g, "").includes(Buffer.from(body).toString("base64"));
 
 const noMail = (connections) => connections.every((c) => !c.verbs.includes("MAIL")
   && !c.verbs.includes("RCPT") && !c.verbs.includes("DATA") && c.messages.length === 0);
@@ -75,7 +96,9 @@ function listFiles(dir, base = dir) {
 // One account, two send nodes sharing it, a function node that builds the test
 // messages and one debug node per output. Omitting `credentials` leaves the
 // stored credentials untouched; posting them restarts every user of the account.
-function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B" }) {
+// Without `sendAAccess` both send nodes carry no access settings, like nodes
+// saved before release 2.0.0.
+function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B", sendAAccess = {} }) {
   const account = {
     id: IDS.acct,
     type: "smtp-email account",
@@ -90,7 +113,7 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     account.credentials = credentials;
   }
 
-  const sendNode = (id, name, y) => ({
+  const sendNode = (id, name, y, access = {}) => ({
     id,
     type: "smtp-email send",
     z: IDS.tab,
@@ -114,12 +137,23 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     htmlValue: "email.html",
     attachmentsSource: "msg",
     attachmentsValue: "email.attachments",
+    ...access,
     x: 560,
     y,
     wires: [[IDS.dbg1], [IDS.dbg2]],
   });
 
   const func = [
+    `const sources = ${JSON.stringify(sources)};`,
+    "const attachmentKinds = {",
+    "  attfile: () => [{ path: sources.file }],",
+    "  atturl: () => [{ href: sources.url + '/href', httpHeaders: { 'x-probe': 'practice' } }],",
+    "  atturlpath: () => [{ path: sources.url + '/path' }],",
+    "  attnested: () => [{ filename: 'a.txt', content: { path: sources.file } }],",
+    "  attnul: () => [{ path: sources.file + '\\u0000.txt' }],",
+    "  atttls: () => [{ href: sources.url + '/tls', tls: { rejectUnauthorized: false } }],",
+    "  attbad: () => [{ filename: 'ok.txt', content: 'ok' }, null],",
+    "};",
     "const kind = msg.payload;",
     "msg.kind = kind;",
     "msg.imap = { ackToken: 'practice-ack-token-' + kind, mailbox: 'INBOX' };",
@@ -141,6 +175,9 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     "  msg.email.attachments = JSON.parse('[{\"filename\":\"a.txt\",\"contentTransferEncoding\":{\"toString\":1},\"content\":\"a\"}]');",
     "} else {",
     "  msg.recipients = { to: 'accepted@example.invalid' };",
+    "  if (attachmentKinds[kind]) {",
+    "    msg.email.attachments = attachmentKinds[kind]();",
+    "  }",
     "}",
     "return msg;",
   ].join("\n");
@@ -201,7 +238,7 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
       y: 120,
       wires: [[IDS.sendA]],
     },
-    sendNode(IDS.sendA, "send A", 120),
+    sendNode(IDS.sendA, "send A", 120, sendAAccess),
     sendNode(IDS.sendB, sendBName, 220),
     debugNode(IDS.dbg1, "out1", 100),
     debugNode(IDS.dbg2, "out2", 160),
@@ -315,7 +352,9 @@ function createProbe(runtime) {
 }
 
 // Full deploy of the practice flow into an empty runtime.
-async function deployPracticeFlow({ probe, fixtures }) {
+async function deployPracticeFlow({ probe, fixtures, hostFile }) {
+  sources.file = hostFile;
+  sources.url = fixtures.web.url;
   const start = { status: 0, debug: 0 };
   await probe.deploy(buildFlows({ acctPort: fixtures.auth.port, credentials: GOOD_CREDENTIALS }), "full");
   if (!await probe.waitForStatus(BOTH, "connected", start, 20000)) {
@@ -759,6 +798,178 @@ async function hostileAttachmentField({ runtime, probe, report: { scenario, chec
     probe.lastStatus(mark, IDS.sendA) === "sent 2, failed 1", probe.statusTexts(mark, IDS.sendA));
 }
 
+// Sends one attachment kind through send A and collects what came out and what
+// the fixtures saw meanwhile.
+async function sendAttachment({ probe, fixtures }, kind) {
+  const mark = probe.mark();
+  const authMark = fixtures.auth.mark();
+  const webMark = fixtures.web.mark();
+  await probe.inject(kind);
+  await probe.waitForOutput(mark);
+  await settle();
+  const debug = probe.debugSince(mark);
+  const out = (debug[0] && debug[0].msg) || {};
+  const connections = fixtures.auth.since(authMark);
+  return {
+    kind,
+    names: debug.map((d) => d.name),
+    output: debug.length !== 1 ? 0 : debug[0].nodeId === IDS.dbg1 ? 1 : debug[0].nodeId === IDS.dbg2 ? 2 : 0,
+    error: (out.smtpEmail || {}).error,
+    ackToken: out.imap && out.imap.ackToken,
+    connections,
+    delivered: connections.flatMap((c) => c.messages).join("\n"),
+    requests: fixtures.web.since(webMark),
+  };
+}
+
+// The message must fail on output 2 with exactly this error, before any SMTP
+// connection or HTTP request is made.
+function checkRefused(check, result, expectedError) {
+  const label = result.kind;
+  check(`${label}: genau eine Ausgangsnachricht, an Ausgang 2`, result.output === 2, result.names);
+  check(`${label}: Fehlermeldung "${expectedError}"`, result.error === expectedError, result.error);
+  check(`${label}: Ack-Token erhalten`, result.ackToken === `practice-ack-token-${label}`, result.ackToken);
+  check(`${label}: keine SMTP-Verbindung und kein HTTP-Abruf`,
+    result.connections.length === 0 && result.requests.length === 0,
+    { connections: result.connections.map((c) => c.verbs), requests: result.requests });
+}
+
+// Changes only the access settings of send A and waits for its restart.
+async function deployAccess({ probe, report: { check }, fixtures }, sendAAccess, label) {
+  const mark = probe.mark();
+  const authMark = fixtures.auth.mark();
+  await probe.deploy(buildFlows({
+    acctPort: fixtures.auth.port,
+    sendBName: "send B renamed",
+    sendAAccess,
+  }), "nodes");
+  check(`${label}: send A startet neu und erreicht connected`,
+    await probe.waitForStatus([IDS.sendA], "connected", mark, 20000)
+      && sameJson(probe.statusTexts(mark, IDS.sendA), ["connecting", "connected"]),
+    probe.statusTexts(mark, IDS.sendA));
+  await settle();
+  check(`${label}: send B bleibt unberuehrt, keine E-Mail, keine Ausgangsnachricht`,
+    probe.statusRecords(mark, IDS.sendB).length === 0 && noMail(fixtures.auth.since(authMark))
+      && probe.noOutputSince(mark),
+    probe.statusTexts(mark, IDS.sendB));
+}
+
+async function attachmentSourcesClosed(ctx) {
+  const { runtime, probe, report: { scenario, check }, pkg } = ctx;
+  scenario(16, "Zusatz 2.0.0: Dateipfad und URL im Attachment an einem Node ohne Freigabe");
+  attachmentDebugStart = runtime.events.debug.length;
+  const html = (await runtime.api("GET", `/nodes/${pkg.name}/${encodeURIComponent("smtp-email send")}`,
+    { accept: "text/html" })).text;
+  check("Editor bietet die Checkboxen Files und URLs an",
+    html.includes('id="node-input-allowFileAccess"') && html.includes('id="node-input-allowUrlAccess"'),
+    "checkbox missing");
+  check("beide Freigaben sind im Editor standardmaessig aus",
+    /allowFileAccess:\s*{\s*value:\s*false\s*}/.test(html) && /allowUrlAccess:\s*{\s*value:\s*false\s*}/.test(html),
+    "default is not false");
+  const stored = (await runtime.api("GET", "/flows", { headers: { "Node-RED-API-Version": "v1" } })).json()
+    .find((node) => node.id === IDS.sendA) || {};
+  check("send A ist ohne Freigabe-Einstellung gespeichert, wie vor 2.0.0",
+    !("allowFileAccess" in stored) && !("allowUrlAccess" in stored), Object.keys(stored));
+
+  const mark = probe.mark();
+  const node = runtime.current;
+  checkRefused(check, await sendAttachment(ctx, "attfile"), FILE_REFUSED);
+  checkRefused(check, await sendAttachment(ctx, "atturl"), URL_REFUSED);
+  checkRefused(check, await sendAttachment(ctx, "atturlpath"), URL_REFUSED);
+  checkRefused(check, await sendAttachment(ctx, "attnested"),
+    "Attachment 1: content must be a string, a Buffer or a readable stream");
+  check("Node-RED laeuft weiter", node.exit === null, node.exit);
+  check("Status von send A: sent 2, failed 5",
+    probe.lastStatus(mark, IDS.sendA) === "sent 2, failed 5", probe.statusTexts(mark, IDS.sendA));
+}
+
+async function fileAccessEnabled(ctx) {
+  const { runtime, probe, report: { scenario, check } } = ctx;
+  scenario(17, "Zusatz 2.0.0: Freigabe Files erlaubt Dateipfade, aber keine URLs");
+  await deployAccess(ctx, FILES_ONLY, "Freigabe Files");
+  const mark = probe.mark();
+  const node = runtime.current;
+
+  const file = await sendAttachment(ctx, "attfile");
+  check("attfile: genau eine Ausgangsnachricht, an Ausgang 1", file.output === 1, file.names);
+  check("attfile: eine Nachricht mit dem Inhalt der Datei als host-file.txt zugestellt",
+    file.connections.length === 1 && file.connections[0].messages.length === 1
+      && carries(file.delivered, HOST_FILE_BODY) && /filename="?host-file\.txt"?/.test(file.delivered),
+    file.connections.map((c) => c.verbs));
+  check("attfile: kein HTTP-Abruf", file.requests.length === 0, file.requests);
+
+  checkRefused(check, await sendAttachment(ctx, "atturl"), URL_REFUSED);
+  checkRefused(check, await sendAttachment(ctx, "attnul"), "Attachment 1: path must not contain null bytes");
+  check("Node-RED laeuft nach dem Pfad mit Null-Byte weiter", node.exit === null, node.exit);
+  check("kein Uncaught Exception im Runtime-Log",
+    !/Uncaught Exception/i.test(runtime.log), "uncaught exception logged");
+  check("Status von send A: sent 1, failed 2",
+    probe.lastStatus(mark, IDS.sendA) === "sent 1, failed 2", probe.statusTexts(mark, IDS.sendA));
+}
+
+async function urlAccessEnabled(ctx) {
+  const { probe, report: { scenario, check } } = ctx;
+  scenario(18, "Zusatz 2.0.0: Freigabe URLs erlaubt URLs, aber keine Dateipfade");
+  await deployAccess(ctx, URLS_ONLY, "Freigabe URLs");
+  const mark = probe.mark();
+
+  const href = await sendAttachment(ctx, "atturl");
+  check("atturl: genau eine Ausgangsnachricht, an Ausgang 1", href.output === 1, href.names);
+  check("atturl: genau ein GET auf /href mit dem Header aus httpHeaders",
+    sameJson(href.requests, [{ method: "GET", url: "/href", probe: "practice" }]), href.requests);
+  check("atturl: eine Nachricht mit der Antwort der URL zugestellt",
+    href.connections.length === 1 && href.connections[0].messages.length === 1
+      && carries(href.delivered, URL_BODY),
+    href.connections.map((c) => c.verbs));
+
+  const viaPath = await sendAttachment(ctx, "atturlpath");
+  check("atturlpath: URL in path wird ebenfalls abgerufen und zugestellt",
+    viaPath.output === 1 && sameJson(viaPath.requests.map((r) => r.url), ["/path"])
+      && carries(viaPath.delivered, URL_BODY),
+    { names: viaPath.names, requests: viaPath.requests });
+
+  checkRefused(check, await sendAttachment(ctx, "attfile"), FILE_REFUSED);
+  checkRefused(check, await sendAttachment(ctx, "atttls"), "Attachment 1: tls is not supported");
+  check("Status von send A: sent 2, failed 2",
+    probe.lastStatus(mark, IDS.sendA) === "sent 2, failed 2", probe.statusTexts(mark, IDS.sendA));
+}
+
+async function malformedEntryAndClosedAgain(ctx) {
+  const { runtime, probe, report: { scenario, check }, fixtures, hostFile } = ctx;
+  scenario(19, "Zusatz 2.0.0: fehlerhafter Eintrag und Rueckkehr zum Node ohne Freigabe");
+  await deployAccess(ctx, {}, "ohne Freigabe");
+  const mark = probe.mark();
+
+  // The first entry is valid; nothing of the message may be sent.
+  checkRefused(check, await sendAttachment(ctx, "attbad"), "Attachment 2 must be an object");
+  checkRefused(check, await sendAttachment(ctx, "attfile"), FILE_REFUSED);
+
+  const plain = await sendAttachment(ctx, "plain");
+  check("anschliessender normaler Versand gelingt ueber Ausgang 1",
+    plain.output === 1 && plain.connections.length === 1 && plain.connections[0].messages.length === 1,
+    plain.names);
+  check("Status von send A: sent 1, failed 2",
+    probe.lastStatus(mark, IDS.sendA) === "sent 1, failed 2", probe.statusTexts(mark, IDS.sendA));
+
+  const everyDelivered = fixtures.auth.connections.flatMap((c) => c.messages);
+  check("der Inhalt der Datei wurde nur mit der Freigabe Files zugestellt (genau eine Nachricht)",
+    everyDelivered.filter((data) => carries(data, HOST_FILE_BODY)).length === 1,
+    everyDelivered.length);
+  check("die URL wurde nur mit der Freigabe URLs abgerufen (genau zwei Abrufe)",
+    sameJson(fixtures.web.requests.map((r) => r.url), ["/href", "/path"]), fixtures.web.requests);
+  // Every refusal of scenarios 16 to 19: four, two, two and two.
+  const errors = runtime.events.debug.slice(attachmentDebugStart)
+    .map((entry) => String((entry.data || {}).msg))
+    .map((text) => (/"error":"((?:[^"\\]|\\.)*)"/.exec(text) || [])[1]).filter(Boolean);
+  check("keine der zehn Fehlermeldungen nennt den Dateipfad oder die URL",
+    errors.length === 10 && errors.every((text) => !text.includes(hostFile) && !text.includes(fixtures.web.url)
+      && !text.includes("host-file")),
+    errors);
+  check("Admin-API antwortet, kein Uncaught Exception im Runtime-Log",
+    (await runtime.api("GET", "/flows")).status === 200 && !/Uncaught Exception/i.test(runtime.log),
+    "runtime damaged");
+}
+
 const SCENARIOS = [
   restartSharesOneProbe,
   editorAndRegistry,
@@ -775,9 +986,13 @@ const SCENARIOS = [
   backToConnectedWithoutSecrets,
   addressWithWhitespace,
   hostileAttachmentField,
+  attachmentSourcesClosed,
+  fileAccessEnabled,
+  urlAccessEnabled,
+  malformedEntryAndClosedAgain,
 ];
 
-// ctx: { runtime, probe, report, fixtures: { auth, relay, silent },
+// ctx: { runtime, probe, report, fixtures: { auth, relay, silent, web }, hostFile,
 //        pkg: { name, version, installedDir, packedDir, packedFiles } }
 async function runScenarios(ctx) {
   await deployPracticeFlow(ctx);
@@ -787,8 +1002,8 @@ async function runScenarios(ctx) {
 }
 
 // Control run against the last combination known to show the defects behind
-// scenarios 14 and 15. Here the defects must be visible: that is what proves
-// the two scenarios can fail.
+// scenarios 14 to 17. Here the defects must be visible: that is what proves
+// these scenarios can fail.
 async function runControl(ctx) {
   const { runtime, probe, report, fixtures } = ctx;
   await deployPracticeFlow(ctx);
@@ -818,6 +1033,42 @@ async function runControl(ctx) {
   report.note("exit", node.exit);
   report.note("logTail",
     runtime.log.split("\n").filter((line) => /Uncaught|TypeError|toString/.test(line)).slice(0, 4));
+
+  // K2 ended the runtime. Start it again with the stored flow for the
+  // attachment controls.
+  runtime.closeComms();
+  const restart = probe.mark();
+  await runtime.start();
+  await runtime.openComms();
+  if (!await probe.waitForStatus(BOTH, "connected", restart, 25000)) {
+    throw new HarnessError("Der Kontrollstand hat nach dem Neustart connected nicht erreicht");
+  }
+  await settle();
+
+  report.scenario("K3", "Kontrolle zu Szenario 16: Dateipfad im Attachment ohne Freigabe");
+  const file = await sendAttachment(ctx, "attfile");
+  report.check("Kontrollstand stellt den Inhalt der Datei des Hosts zu (Fehler sichtbar)",
+    file.output === 1 && carries(file.delivered, HOST_FILE_BODY), { names: file.names, error: file.error });
+
+  report.scenario("K4", "Kontrolle zu Szenario 16: URL im Attachment ohne Freigabe");
+  const href = await sendAttachment(ctx, "atturl");
+  report.check("Kontrollstand ruft die URL ab und stellt die Antwort zu (Fehler sichtbar)",
+    href.output === 1 && sameJson(href.requests.map((r) => r.url), ["/href"]) && carries(href.delivered, URL_BODY),
+    { names: href.names, requests: href.requests, error: href.error });
+
+  report.scenario("K5", "Kontrolle zu Szenario 17: Null-Byte im Dateipfad");
+  mark = probe.mark();
+  const second = runtime.current;
+  const logStart = runtime.log.length;
+  await probe.inject("attnul");
+  await waitUntil(() => second.exit !== null, 12000);
+  await settle();
+  report.check("Kontrollstand: der Node-RED-Prozess beendet sich", second.exit !== null,
+    { exit: second.exit, debug: probe.debugSince(mark).map((d) => d.name) });
+  report.check("Runtime-Log nennt Uncaught Exception",
+    /Uncaught Exception/i.test(runtime.log.slice(logStart)), runtime.log.split("\n").slice(-8));
+  report.check("keine Ausgangsnachricht vor dem Abbruch",
+    probe.noOutputSince(mark), probe.debugSince(mark).map((d) => d.name));
 }
 
 module.exports = {

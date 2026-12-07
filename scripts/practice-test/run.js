@@ -6,8 +6,8 @@
 //
 // Packs the working tree with `npm pack`, installs Node-RED and the tarball
 // into a temporary directory outside the repository, drives the runtime
-// through the admin API and the comms websocket against in-process SMTP
-// fixtures on 127.0.0.1, then stops everything and removes the directory.
+// through the admin API and the comms websocket against in-process SMTP and
+// HTTP fixtures on 127.0.0.1, then stops everything and removes the directory.
 // Placeholder data only; nothing is delivered anywhere.
 //
 // This is a release check and deliberately not part of `npm test`: keep the
@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { startSilentFixture, startSmtpFixture } = require("./fixtures");
+const { HOST_FILE_BODY, startHttpFixture, startSilentFixture, startSmtpFixture } = require("./fixtures");
 const { HarnessError, NodeRedRuntime, waitUntil } = require("./runtime");
 const {
   createProbe,
@@ -37,8 +37,8 @@ const writeJson = (file, value) => fs.writeFileSync(file, `${JSON.stringify(valu
 const REPO_ROOT = fs.realpathSync(path.resolve(__dirname, "..", ".."));
 const PACKAGE = readJson(path.join(REPO_ROOT, "package.json"));
 
-// Last published combination that still shows the two defects covered by
-// scenarios 14 and 15. --control installs it and expects to see them.
+// Last published combination that still shows the defects covered by
+// scenarios 14 to 17. --control installs it and expects to see them.
 const CONTROL = Object.freeze({ packageVersion: "1.0.2", nodemailerVersion: "10.2.1" });
 
 // What Node-RED's palette manager passes to `npm install`.
@@ -55,8 +55,8 @@ const USAGE = `Aufruf: node scripts/practice-test/run.js [Optionen]
 
 Packt den Arbeitsbaum mit npm pack, installiert Node-RED und das Tarball in ein
 temporaeres Verzeichnis ausserhalb des Repositories und prueft das Paket dort
-gegen lokale SMTP-Testserver auf 127.0.0.1. Am Ende werden alle Testdienste
-beendet und das Verzeichnis entfernt.
+gegen lokale SMTP- und HTTP-Testserver auf 127.0.0.1. Am Ende werden alle
+Testdienste beendet und das Verzeichnis entfernt.
 
 Optionen:
   --node-red <version>  Node-RED-Version oder dist-tag fuer npm (Standard: latest)
@@ -64,7 +64,7 @@ Optionen:
                         Editor-Pruefung im Browser offen halten (Ende: Strg+C)
   --control             Kontrolllauf statt Arbeitsbaum: Paket ${CONTROL.packageVersion} mit
                         Nodemailer ${CONTROL.nodemailerVersion} aus der Registry. Die Fehler,
-                        die Szenario 14 und 15 abdecken, muessen dort sichtbar sein.
+                        die die Szenarien 14 bis 17 abdecken, muessen dort sichtbar sein.
   --json <datei>        Ergebnis zusaetzlich als JSON schreiben
   --keep                temporaeres Verzeichnis mit Logs nicht loeschen
   --help                diese Hilfe
@@ -366,6 +366,10 @@ async function setUp(session, meta) {
   await open("auth", startSmtpFixture({ mode: "auth" }));
   await open("relay", startSmtpFixture({ mode: "noauth" }));
   await open("silent", startSilentFixture());
+  await open("web", startHttpFixture());
+  // A file of this host that attachment entries try to send.
+  const hostFile = path.join(workDir, "host-file.txt");
+  fs.writeFileSync(hostFile, HOST_FILE_BODY);
 
   const runtime = await NodeRedRuntime.create({
     redJs: nodeRed.redJs,
@@ -391,6 +395,7 @@ async function setUp(session, meta) {
     probe: createProbe(runtime),
     report: session.report,
     fixtures,
+    hostFile,
     pkg: {
       name: PACKAGE.name,
       version: installed.version,
@@ -413,7 +418,7 @@ function withTimeout(promise, ms, message) {
 async function serve(session, stop) {
   const { runtime } = session;
   say(`\nEditor bereit: http://127.0.0.1:${runtime.port}/`);
-  say("  Der Flow \"Practice\" ist deployt; seine Inject-Nodes senden nur an den lokalen SMTP-Testserver.");
+  say("  Der Flow \"Practice\" ist deployt; seine Inject-Nodes erreichen nur die lokalen Testserver.");
   say(`  Beenden mit Strg+C. Ohne Abbruch endet der Lauf nach ${SERVE_TIMEOUT_MS / 60000} Minuten von selbst.`);
   let timer;
   const timeout = new Promise((resolve) => {

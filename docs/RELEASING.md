@@ -78,7 +78,8 @@ npm audit
    Abhaengigkeiten und Pruefsumme kontrollieren. Nur die vorgesehenen
    Laufzeitdateien, Beispiele, README, CHANGELOG und LICENSE ausliefern.
 4. Den Arbeitsbaum als Tarball in einer isolierten Node-RED-Umgebung mit
-   lokalen SMTP-Testservern pruefen. Dafuer gibt es ein versioniertes Kommando:
+   lokalen SMTP- und HTTP-Testservern pruefen. Dafuer gibt es ein versioniertes
+   Kommando:
 
    ```bash
    node scripts/practice-test/run.js
@@ -106,8 +107,8 @@ npm audit
      Bearbeitungsdialog und Node-Hilfe im Browser zu pruefen; Ende mit
      Strg+C. Diese Sichtpruefung ist nicht automatisiert.
    - `--control` installiert statt des Arbeitsbaums das Paket 1.0.2 mit
-     Nodemailer 10.2.1 und erwartet dort die Fehler, die Szenario 14 und 15
-     abdecken. Das belegt, dass diese beiden Szenarien fehlschlagen koennen.
+     Nodemailer 10.2.1 und erwartet dort die Fehler, die die Szenarien 14 bis
+     17 abdecken. Das belegt, dass diese Szenarien fehlschlagen koennen.
    - `--json <datei>` schreibt das Ergebnis zusaetzlich als JSON, `--keep`
      behaelt das temporaere Verzeichnis mit dem Node-RED-Log.
    - Das Kommando gehoert nicht zu `npm test` und laeuft nicht in der CI. Neue

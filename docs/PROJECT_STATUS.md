@@ -261,14 +261,32 @@ npm-Registry. Ein npm-Skript dafuer gibt es bewusst nicht (Entscheidung vom
 7. Dezember 2026): `package.json` wird mit dem Paket ausgeliefert, ein Eintrag
 wuerde das Tarball aendern. Der Aufruf erfolgt direkt mit `node`.
 
-Es fuehrt die 13 Szenarien der Liste oben aus und zwei Regressionsfaelle, die
-bei der Vorbereitung von 1.0.3 hinzukamen, zusammen 98 Einzelpruefungen:
+Es fuehrt die 13 Szenarien der Liste oben aus, zwei Regressionsfaelle aus der
+Vorbereitung von 1.0.3 und vier Szenarien zur Attachment-Pruefung von 2.0.0,
+zusammen 166 Einzelpruefungen:
 
 14. Adresse mit Leerraum vor einem Domain-Punkt (GHSA-3q53-mvfw-q9v8): der
     Envelope-Empfaenger traegt die vollstaendige Domain.
 15. Attachment-Feld, das sich nicht in Text wandeln laesst: Fehler an Ausgang 2
     mit erhaltenem Ack-Token, Node-RED laeuft weiter und der naechste Versand
     gelingt.
+16. Dateipfad und URL im Attachment an einem Send-Node ohne Freigabe, wie er
+    vor 2.0.0 gespeichert wurde: Ausgang 2 mit fester Fehlermeldung und
+    erhaltenem Ack-Token, keine SMTP-Verbindung, kein HTTP-Abruf. Der Editor
+    bietet beide Freigaben an, standardmaessig aus.
+17. Freigabe Files: der Inhalt der Datei wird zugestellt, URLs bleiben
+    gesperrt. Ein Pfad mit Null-Byte endet an Ausgang 2 und Node-RED laeuft
+    weiter.
+18. Freigabe URLs: `href` und eine URL in `path` werden abgerufen und
+    zugestellt, Dateipfade bleiben gesperrt, `tls` wird abgelehnt.
+19. Fehlerhafter Eintrag neben einem gueltigen: nichts wird gesendet. Nach
+    Rueckkehr zum Node ohne Freigabe sind Dateipfade wieder gesperrt und ein
+    normaler Versand gelingt.
+
+Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
+`127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am
+Paket 1.0.2 auch die Fehler hinter Szenario 16 und 17: Datei und URL werden
+ohne Freigabe zugestellt, und ein Pfad mit Null-Byte beendet Node-RED.
 
 Nachweis fuer das Kommando selbst vom 7. Dezember 2026, **kein Release-Test**:
 Gepackt wurde der Arbeitsbaum auf dem Stand 1.0.2; das Tarball war bytegleich

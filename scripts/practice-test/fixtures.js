@@ -1,13 +1,19 @@
 "use strict";
 
-// In-process SMTP fixtures for the Node-RED practice test. They listen on
-// 127.0.0.1 only, never deliver anything and use placeholder values only.
+// In-process SMTP and HTTP fixtures for the Node-RED practice test. They listen
+// on 127.0.0.1 only, never deliver anything and use placeholder values only.
 
+const http = require("node:http");
 const net = require("node:net");
 
 // Placeholder login used only by these fixtures.
 const FIXTURE_USER = "practice-user@example.invalid";
 const FIXTURE_PASS = "practice-placeholder-password";
+
+// What the attachment scenarios try to get out of the host: the content of a
+// file in the work directory and the answer of the HTTP fixture.
+const HOST_FILE_BODY = "practice-host-file-body";
+const URL_BODY = "practice-url-body";
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -171,4 +177,38 @@ async function startSilentFixture() {
   };
 }
 
-module.exports = { FIXTURE_USER, FIXTURE_PASS, startSmtpFixture, startSilentFixture };
+// Stands in for an address that only the Node-RED host can reach. An
+// attachment may make the host request it only if the send node allows URLs.
+async function startHttpFixture() {
+  const requests = [];
+  const sockets = new Set();
+  const server = http.createServer((request, response) => {
+    requests.push({ method: request.method, url: request.url, probe: request.headers["x-probe"] });
+    response.writeHead(200, { "content-type": "text/plain" });
+    response.end(URL_BODY);
+  });
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
+  const port = await listen(server);
+  return {
+    mode: "http",
+    port,
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    mark() { return requests.length; },
+    since(mark) { return requests.slice(mark); },
+    close() { return closeServer(server, sockets); },
+  };
+}
+
+module.exports = {
+  FIXTURE_USER,
+  FIXTURE_PASS,
+  HOST_FILE_BODY,
+  URL_BODY,
+  startHttpFixture,
+  startSilentFixture,
+  startSmtpFixture,
+};
