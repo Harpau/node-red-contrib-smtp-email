@@ -136,10 +136,25 @@ npm audit
   npm publish --access public --tag latest --registry=https://registry.npmjs.org --browser=false
   ```
 
+- Der Checkout dafuer muss ein gewoehnlicher Klon sein, dessen `.git` ein
+  Verzeichnis ist. In einem verlinkten Worktree (`git worktree`) ist `.git`
+  eine Datei; npm liest `gitHead` aus `.git/HEAD` und traegt dann keinen ein
+  (mit npm 11.20.0 vor dem Publish von 2.0.0 festgestellt). Einen solchen Stand
+  aus einem frischen Klon des gepushten Tags veroeffentlichen und dort vorher
+  die Pruefsumme von `npm pack --dry-run --json` mit dem getesteten Artefakt
+  vergleichen:
+
+  ```bash
+  git clone --depth 1 --branch v<version> https://github.com/Harpau/node-red-contrib-smtp-email.git <verzeichnis>
+  ```
+
 - npm kann trotz gueltiger Anmeldung eine gesonderte Zwei-Faktor-Bestaetigung
-  fuer den Publish verlangen. Den aktuell vom CLI ausgegebenen Link an den
-  Benutzer geben und den begonnenen Prozess weiterverfolgen. Passwoerter und
-  Einmalcodes nicht im Chat oder in Dateien ablegen.
+  fuer den Publish verlangen. Den Publish dafuer in einem echten Terminal
+  starten: Ohne TTY bricht npm an dieser Abfrage mit einem Fehler ab
+  (beobachtet mit npm 11.20.0). Den aktuell vom CLI ausgegebenen Link sofort an
+  den Benutzer geben und den begonnenen Prozess weiterverfolgen; der Link ist
+  nur wenige Minuten gueltig. Passwoerter und Einmalcodes nicht im Chat oder in
+  Dateien ablegen.
 - Erst nach bestaetigtem npm-Erfolg den GitHub-Release freischalten. Bei
   Unterbrechung zuerst den bereits erreichten Zustand pruefen und nur die
   fehlenden Schritte fortsetzen.
@@ -162,6 +177,12 @@ wiederholt wird. Nur wenn die Version fehlt und der vorherige Versuch sicher
 beendet/fehlgeschlagen ist, einen neuen Versuch mit neuem Link starten.
 Kurzlebige Anmeldelinks und CLI-Sitzungsnummern nicht dauerhaft dokumentieren.
 
+Beim Release 1.0.3 trat der andere Fall ein: Der Link war abgelaufen, bevor er
+geoeffnet wurde. Der Publish-Prozess endete mit `E404` beim Abschluss der
+Anmeldung, und die Registry nannte die Version nicht. Erst ein zweiter Versuch
+mit neuem Link gelang. Beim Release 2.0.0 meldete das CLI den Erfolg, die
+Registry nannte die Version aber erst gut anderthalb Minuten spaeter.
+
 ## 5. Veroeffentlichtes Paket und Katalog verifizieren
 
 - Die konkrete Version auf npm frisch abfragen: Abhaengigkeiten, `gitHead`,
@@ -175,11 +196,24 @@ Kurzlebige Anmeldelinks und CLI-Sitzungsnummern nicht dauerhaft dokumentieren.
   anmelden und **check for update** betaetigen. Die Katalogaktualisierung ist
   ein eigener Schritt nach npm-Publish; siehe
   [Node-RED Packaging](https://nodered.org/docs/creating-nodes/packaging#adding-to-flowsnoderedorg).
+  Ohne Anmeldung bietet die Seite die Aktion nicht an. Antwortet sie mit
+  "Module already at latest version", stand der Eintrag bereits auf der neuen
+  Version; so war es bei 2.0.0.
 - Die angezeigte Paketversion kontrollieren und die
   [Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
   oeffnen. Insbesondere **Dependencies use latest versions** am tatsaechlichen
   Symbol der Regel pruefen. Ein erfolgreicher Katalog-Refresh allein beweist
   keine bestandene Scorecard-Pruefung.
+- Der Palette-Manager von Node-RED liest seine Versionen nicht von der
+  Paketseite, sondern aus `https://catalogue.nodered.org/catalogue.json`. Diese
+  Datei wird unabhaengig vom Refresh nur einige Male am Tag neu erzeugt, Anfang
+  Dezember 2026 alle sechs bis neun Stunden; am 7. Dezember 2026 war sie nach
+  mehr als zehn Stunden noch nicht erneuert. Bis dahin bietet der
+  Palette-Manager die neue Version nicht als Update an. Stand abfragen:
+
+  ```bash
+  curl -s https://catalogue.nodered.org/catalogue.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const m=j.modules.find(x=>x.id==="@compeso/node-red-contrib-smtp-email");console.log(j.updated_at,m&&m.version)})'
+  ```
 - Abschliessend Git-Status pruefen und [PROJECT_STATUS.md](PROJECT_STATUS.md)
   mit Datum, Artefakt/Commit, Testergebnissen und tatsaechlichem Release-Status
   aktualisieren. Noch offene Schritte ausdruecklich nennen.

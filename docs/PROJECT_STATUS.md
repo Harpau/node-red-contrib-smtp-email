@@ -1,6 +1,6 @@
 # Projektstand fuer neue Chats
 
-Zuletzt bestaetigter Release-Stand: **26. Oktober 2026**.
+Zuletzt bestaetigter Release-Stand: **7. Dezember 2026**.
 
 Dieses Dokument bewahrt Entscheidungen und Pruefergebnisse. Es ersetzt keine
 aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
@@ -12,43 +12,109 @@ oder Commits koennen ueber diesen Release-Stand hinausgehen.
 | Eintrag | Bestaetigter Wert |
 | --- | --- |
 | npm-Paket | `@compeso/node-red-contrib-smtp-email` |
-| Release | `1.0.2`, auf npm als `latest` veroeffentlicht |
+| Release | `2.0.0`, auf npm als `latest` veroeffentlicht |
 | GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
-| Release-Tag | `v1.0.2`, annotiert |
-| Release-Commit | `397d98b5ad81096683d26ae4a932e0d73d1aba70` |
-| Produktive Abhaengigkeit | Nodemailer `^10.2.1`; Lockfile: `10.2.1` |
+| Release-Tag | `v2.0.0`, annotiert |
+| Release-Commit | `b667716eef536b9c71020d368fcd17b555fb4517` |
+| Produktive Abhaengigkeit | Nodemailer `^10.6.4`; Lockfile: `10.6.4` |
 | Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
 | Lizenz | MIT, Copyright 2026 Harald Paulus |
-| Tarball | `compeso-node-red-contrib-smtp-email-1.0.2.tgz`, 12.845 Bytes, 11 Dateien |
-| npm `dist.shasum` (SHA1) | `b250ea52f4955475cd47b39309f98366d5f65aad` |
-| npm `dist.integrity` | `sha512-WFvjOYSjq9eRCb2XVMqsvp1/5hYnLZv8Mo8/f8MeXa3/IQ0NsqYwlXmb/h/gvfgtoO2al7VuDyj74UOhYGEuIw==` |
+| Tarball | `compeso-node-red-contrib-smtp-email-2.0.0.tgz`, 17.144 Bytes, 12 Dateien |
+| npm `dist.shasum` (SHA1) | `5f06a0443f2ee19d58bcb76a21a7ac381ab650dc` |
+| npm `dist.integrity` | `sha512-KkbZGtDuf8ZfRf16of/nyeo8kDYeZkq1521LfNXLEGiP1teXT+Jv1LfAXuERtHm7mCw3/PRmw+xLhtj4jwD04A==` |
 
 - [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
-- [GitHub-Release v1.0.2](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v1.0.2)
+- [GitHub-Release v2.0.0](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v2.0.0)
 - [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
 - [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
-Commit und Tag wurden am 25. Oktober 2026 gepusht, das Paket auf npm
-veroeffentlicht und der GitHub-Release erst nach bestaetigtem npm-Erfolg aus dem
-Entwurf freigeschaltet. Registry-`gitHead` entsprach dem Release-Commit. Das von
-npm heruntergeladene Tarball war bytegleich mit dem getesteten Artefakt; es war
-erst rund drei Minuten nach dem Publish herunterladbar, waehrend die
-Registry-Metadaten bereits sichtbar waren.
+Der Release lief ueber den
+[Pull Request 9](https://github.com/Harpau/node-red-contrib-smtp-email/pull/9):
+`0235a0d` bringt die Attachment-Pruefung, `59eb3fa` (`chore: release 2.0.0`)
+Version und Changelog. Die CI war dort und nach dem Fast-Forward von `main`
+unter Node.js 22, 24 und 26 gruen. Vor dem Tag kamen noch das
+[Praxistest-Kommando](#praxistest-kommando) (Pull Request 8, Merge-Commit
+`241bfc8`) und dessen Szenarien 16 bis 19 (Pull Request 10, `b667716`) auf
+`main`. Beide aendern keine ausgelieferte Datei: Das Tarball aus `59eb3fa` und
+das aus `b667716` sind bytegleich. Entscheidung vom 7. Dezember 2026: Der Tag
+sitzt auf `b667716`, der Spitze von `main`, damit der getaggte Stand das
+Kommando samt den Szenarien fuer 2.0.0 enthaelt. Release-Commit, Ziel des Tags
+und Registry-`gitHead` sind deshalb `b667716` und nicht der Commit
+`chore: release 2.0.0`.
 
-Der Katalog-Refresh wurde am 26. Oktober 2026 nach Anmeldung auf der Paketseite
-ausgeloest. Die Node-RED Flow Library zeigte anschliessend **1.0.2** als
-Paketversion; die Scorecard-Seite nannte ebenfalls 1.0.2, als unterstuetzte
-Node-RED-Versionen 4.1.17 und 5.0.9 und eine Abhaengigkeit. Alle angezeigten
-Scorecard-Regeln einschliesslich **Dependencies use latest versions** trugen
-einen gruenen Haken. Die Regel **P02 "Name matches repository"** erscheint
-weiterhin rot; diese Pruefung ist in node-red-dev-cli deaktiviert und wird
-deshalb fuer jedes Paket so angezeigt. Das ist kein Paketfehler und nicht zu
-beheben.
+Der Tag wurde am 7. Dezember 2026 gepusht, das Paket um 17:48 UTC auf npm
+veroeffentlicht und der GitHub-Release erst nach bestaetigtem npm-Erfolg um
+17:49 UTC aus dem Entwurf freigeschaltet. Veroeffentlicht wurde aus einem
+frischen Klon des Tags und nicht aus dem Worktree der Vorbereitung, weil npm
+dort keinen `gitHead` eingetragen haette; siehe [RELEASING.md](RELEASING.md),
+Abschnitt 4. Die Registry nannte die Version erst gut anderthalb Minuten nach
+der Erfolgsmeldung des CLI. Das von npm heruntergeladene Tarball war bytegleich
+mit dem getesteten Artefakt.
+
+Im Node-RED-Katalog stand die Paketseite am 7. Dezember 2026 gegen 18:17 UTC
+bereits auf **2.0.0**, als sie nach Anmeldung geprueft wurde; **check for
+update** antwortete "Module already at latest version". Wodurch der Eintrag
+zuvor aktualisiert wurde, ist nicht bekannt; wenige Minuten frueher zeigte die
+Seite ohne Anmeldung noch 1.0.3. Die Scorecard-Seite nannte ebenfalls 2.0.0,
+als unterstuetzte Node-RED-Versionen 4.1.18 und 5.0.10 und eine Abhaengigkeit.
+Alle zwoelf angezeigten Scorecard-Regeln einschliesslich **Dependencies use
+latest versions** trugen einen gruenen Haken. Die Regel **P02 "Name matches
+repository"** wurde wie bei 1.0.3 nicht angezeigt. Bei 1.0.3 stand ihr Eintrag
+mit rotem Symbol nur als HTML-Kommentar im Seitenquelltext; den Zustand der
+Regeln deshalb an der dargestellten Seite ablesen, nicht am Quelltext. Die
+Pruefung war am 7. Dezember 2026 in node-red-dev-cli weiterhin deaktiviert; ein
+rotes P02 ist kein Paketfehler und nicht zu beheben.
+
+Die Katalogdatei `https://catalogue.nodered.org/catalogue.json`, aus der der
+Palette-Manager von Node-RED seine Versionen liest, nannte um 18:19 UTC noch
+1.0.2. Ihr Stand war von 07:54 UTC, also vor beiden Veroeffentlichungen dieses
+Tages. Sie wird unabhaengig vom Katalog-Refresh nur einige Male am Tag neu
+erzeugt. Bis dahin bietet der Palette-Manager weder 1.0.3 noch 2.0.0 als Update
+an. Die Uebernahme in die Datei wurde nicht abgewartet.
 
 Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
 spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
 Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
 feststellen und nicht aus diesem Dokument ableiten.
+
+### Vorheriger Release 1.0.3
+
+Version 1.0.3 wurde am selben Tag vor 2.0.0 veroeffentlicht und war knapp acht
+Stunden lang `latest`. Ein `npm update` im Bereich `~1.0.x`, wie ihn der
+Palette-Manager eintraegt, bleibt bei 1.0.3; 2.0.0 kommt nur durch ein
+bewusstes Update.
+
+| Eintrag | Bestaetigter Wert |
+| --- | --- |
+| Release-Tag | `v1.0.3`, annotiert |
+| Release-Commit | `27814e0f6cb90cff5ff132063d037ea318e132e7` |
+| Produktive Abhaengigkeit | Nodemailer `^10.6.4`; Lockfile: `10.6.4` |
+| Tarball | `compeso-node-red-contrib-smtp-email-1.0.3.tgz`, 13.281 Bytes, 11 Dateien |
+| npm `dist.shasum` (SHA1) | `4ce89665d586434357da591bf616f864ab5a8985` |
+| npm `dist.integrity` | `sha512-XVoBzlQDeUd6YfeQHCt9j9o3cvYFFuNjDFk1gHymAc9xvQBttLKiB1MPyS370Wb+xJayXSVPV/tb1zdcSiV09Q==` |
+
+- [GitHub-Release v1.0.3](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v1.0.3)
+
+Der Release lief ueber den
+[Pull Request 7](https://github.com/Harpau/node-red-contrib-smtp-email/pull/7)
+(Branch `claude/release-1.0.3`). Die CI war dort und nach dem Fast-Forward von
+`main` unter Node.js 22, 24 und 26 gruen. Durch den Fast-Forward sind
+Release-Commit, Ziel des Tags und Registry-`gitHead` derselbe Commit.
+
+Commit und Tag wurden am 7. Dezember 2026 gepusht, das Paket um 10:05 UTC auf
+npm veroeffentlicht und der GitHub-Release erst nach bestaetigtem npm-Erfolg um
+12:10 UTC aus dem Entwurf freigeschaltet. Der erste Publish-Versuch endete ohne
+Veroeffentlichung, weil der Bestaetigungslink abgelaufen war; der zweite
+gelang. Das von npm heruntergeladene Tarball war bytegleich mit dem getesteten
+Artefakt. Es war beim ersten Abruf 45 Sekunden nach dem Publish herunterladbar,
+bei 1.0.2 erst nach rund drei Minuten.
+
+Den Katalog-Refresh loeste der Anwender am 7. Dezember 2026 nach Anmeldung auf
+der Paketseite aus. Die Node-RED Flow Library zeigte anschliessend **1.0.3**
+als Paketversion; die Scorecard-Seite nannte ebenfalls 1.0.3, als unterstuetzte
+Node-RED-Versionen 4.1.18 und 5.0.10 und eine Abhaengigkeit. Alle zwoelf
+angezeigten Scorecard-Regeln (P01, P03 bis P08, N01, N02, D01 bis D03) trugen
+einen gruenen Haken. Die Katalogdatei nannte um 12:40 UTC noch 1.0.2.
 
 ## Warum es die Patchreleases gibt
 
@@ -75,7 +141,28 @@ Zertifikatsspeichers (rund 0,8 Sekunden, unter paralleler Testlast bis 1,7
 Sekunden) den TLS-Fehlertest gelegentlich in seinen 2-Sekunden-Timeout laufen
 liess. Das aendert nichts am Paketinhalt.
 
-Lehre aus beiden Patchreleases: `npm audit` **und** `npm outdated` regelmaessig
+Version 1.0.3 (7. Dezember 2026) hob den Bereich auf `^10.6.4` und das Lockfile
+auf 10.6.4, weil Nodemailer seit 10.2.1 Fehler behoben hat, die dieses Paket
+betreffen. Eigener Laufzeitcode wurde nicht geaendert. Der Bereich `^10.2.1`
+von 1.0.2 erlaubte die korrigierten Versionen bereits, erzwang sie aber nicht.
+
+- Adressverarbeitung (GHSA-3q53-mvfw-q9v8 und GHSA-2g53-87p2-4qq8, beide vom
+  10. November 2026, mittlere Schwere, behoben ab 10.4.1): Eine praeparierte
+  Adresse in `to`, `cc` oder `bcc` konnte an eine andere Domain zugestellt
+  werden, als ein standardkonformer Leser derselben Adresse ableitet. Mit dem
+  Send-Node nachgestellt: Bei Leerraum vor einem Domain-Punkt trug der
+  Envelope-Empfaenger bis Nodemailer 10.4.0 eine gekuerzte Domain.
+- Prozessabbruch (behoben ab 10.6.2, ohne Advisory): Ein Attachment-Eintrag mit
+  einem Wert, der sich nicht in Text wandeln laesst, zum Beispiel ein Objekt
+  als `contentTransferEncoding`, beendete bis Nodemailer 10.6.1 den
+  Node.js-Prozess und damit Node-RED. Bis 1.0.3 reichte das Paket das
+  Attachment-Array ungeprueft an Nodemailer weiter; betroffen waren Flows, die
+  es aus fremden strukturierten Daten bauen. Mit Nodemailer ab 10.6.2 endet
+  eine solche Nachricht an Ausgang 2.
+- GHSA-w5r8-mmxv-957g (2. Dezember 2026, mittlere Schwere, behoben ab 10.6.3)
+  betrifft die Option `attachDataUrls`, die dieses Paket nicht setzt.
+
+Lehre aus 1.0.1 und 1.0.2: `npm audit` **und** `npm outdated` regelmaessig
 pruefen, nicht nur vor einem Release. Die Advisories erschienen fuenf Wochen nach
 1.0.1 und blieben unbemerkt, weil nichts automatisch pruefte. Seit dem
 26. Oktober 2026 fuehrt GitHub Actions (`.github/workflows/ci.yml`) bei jedem
@@ -84,6 +171,26 @@ Push auf `main` und jedem Pull Request `npm ci`, `npm test`,
 und 26 aus, und Dependabot (`.github/dependabot.yml`) prueft woechentlich
 Nodemailer und die verwendeten Actions. Beides laeuft nur im Repository: der
 Node-RED-Praxistest und die Veroeffentlichung bleiben manuelle Schritte.
+
+Lehre aus 1.0.3: Ein gruenes `npm audit` und fehlende Dependabot-Alerts belegen
+nicht, dass ein Nodemailer-Update keine Sicherheitskorrektur enthaelt. Beide
+kennen nur die GitHub Advisory Database. Nodemailer veroeffentlicht Advisories
+zuerst im eigenen Repository; die drei genannten standen am 7. Dezember 2026
+noch nicht in der Datenbank, die beiden aelteren knapp vier Wochen nach ihrer
+Veroeffentlichung. Dependabot hatte seit dem 8. November 2026 woechentlich
+einen Pull Request fuer die jeweils neueste Nodemailer-Version geoeffnet
+(Pull Requests 2 bis 6). Sie blieben unbearbeitet und ersetzten einander, weil
+nichts auf eine Sicherheitskorrektur hinwies. Solche Pull Requests zeitnah
+anhand der Repository-Advisories und der Release Notes von Nodemailer
+bewerten; die Abfragen stehen in [RELEASING.md](RELEASING.md), Abschnitt 2.
+
+Version 2.0.0 (7. Dezember 2026) ist kein Patchrelease. Sie aendert eigenes
+Verhalten: Attachment-Eintraege werden geprueft, und Datei- und URL-Zugriff
+braucht eine Freigabe am Send-Node. Anlass war die Beobachtung aus 1.0.3, dass
+das Attachment-Array ungeprueft an Nodemailer ging. Ein Eintrag aus fremden
+Daten konnte damit jede fuer Node-RED lesbare Datei oder die Antwort einer nur
+intern erreichbaren URL versenden. Die Entscheidung dazu steht im naechsten
+Abschnitt.
 
 ## Bewusst festgelegtes Verhalten
 
@@ -128,60 +235,84 @@ Bei weiteren Aenderungen besonders erhalten:
   Entscheidung vom 7. Dezember 2026: sicherer Standard fuer alle Nodes statt
   Bestandsschutz fuer bereits gespeicherte, dafuer ein Major-Sprung.
 
-## Vorbereitung 2.0.0 (nicht veroeffentlicht)
+## Nachgewiesene Tests fuer 2.0.0
 
-Stand **7. Dezember 2026**: Version 2.0.0 ist vorbereitet (`package.json`,
-`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
-npm veroeffentlicht. Dieser Abschnitt haelt die Pruefergebnisse der
-Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn der bestaetigte
-Release-Stand am Anfang dieses Dokuments.
+Am 7. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS:
 
-2.0.0 bringt die Attachment-Pruefung und die Standardsperre fuer Datei- und
-URL-Zugriff aus dem vorigen Abschnitt. Flows, die Attachments per `path` oder
-`href` anhaengen, schlagen damit fehl, bis die Freigabe am Send-Node gesetzt
-ist; deshalb der Major-Sprung. Basis ist der Release-Commit 1.0.3 (`27814e0`,
-Tag `v1.0.3`, Nodemailer `^10.6.4`). Waehrend der Pruefungen war 1.0.3 getaggt,
-aber noch nicht auf npm (`latest` war 1.0.2); spaeter am selben Tag stand
-`latest` auf 1.0.3.
-
-Am 7. Dezember 2026 erfolgreich, unter Node.js 26.12.1 auf macOS:
-
-- `npm install`, `npm test`: **108 Tests** mit Nodemailer 10.6.4, darunter elf
-  mit echtem Nodemailer gegen lokale Testserver (sechs davon neu, fuer den
-  Datei- und URL-Zugriff). Vor dem Wechsel auf die Basis 1.0.3 bestand dieselbe
-  Suite auch mit Nodemailer 10.2.1 und 10.6.3.
-- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leer. Die
-  Advisories im Nodemailer-Repository nennen keine Korrektur oberhalb von
-  10.6.3.
-- `npm run pack:check`: **12 Paketdateien**, neu ist `lib/attachments.js`.
-- Kandidat `compeso-node-red-contrib-smtp-email-2.0.0.tgz`: 17.144 Bytes,
-  `shasum` `5f06a0443f2ee19d58bcb76a21a7ac381ab650dc`. Die Pruefsumme gilt nur,
-  solange keine Paketdatei geaendert wird; schon ein anderes Datum im Changelog
-  ergibt ein anderes Tarball.
-- Praxistest mit diesem Tarball und dem Praxistest-Kommando aus Pull Request
-  #8 (`scripts/practice-test/`, zu diesem Zeitpunkt noch nicht auf `main`):
-  15 Szenarien mit 98 Einzelpruefungen gegen Node-RED 5.0.10 bestanden.
-- Derselbe Praxistest, um vier Attachment-Szenarien ergaenzt (zusammen 19
-  Szenarien, 166 Einzelpruefungen): gegen Node-RED 5.0.10 und 4.1.18 bestanden,
-  jeweils mit Nodemailer 10.6.4. Die vier Szenarien: Dateipfad und URL an einem
-  Node ohne Freigabe (auch ohne gespeicherte Einstellung), Freigabe Files,
-  Freigabe URLs, fehlerhafter Eintrag mit Rueckkehr zum Node ohne Freigabe.
-- Kontrolllauf gegen das veroeffentlichte Paket 1.0.2 mit Nodemailer 10.2.1:
-  die Fehler waren sichtbar. Datei und URL wurden ohne Freigabe zugestellt, und
-  ein Dateipfad mit Null-Byte beendete Node-RED.
+- `npm ci`, `npm test`: **108 Tests** mit Nodemailer 10.6.4, darunter elf mit
+  echtem Nodemailer gegen lokale Testserver (sechs davon neu, fuer den Datei-
+  und URL-Zugriff). Vor dem Wechsel auf die Basis 1.0.3 bestand dieselbe Suite
+  auch mit Nodemailer 10.2.1 und 10.6.3.
+- `npm run pack:check`: **12 Paketdateien**, neu ist `lib/attachments.js`;
+  `shasum` wie in der Tabelle oben, gleich fuer `59eb3fa` und `b667716`.
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
+  Ergebnis. Beides sind zeitabhaengige Ergebnisse. Die Advisories im
+  Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.3.
+- CI im Pull Request 9 und nach jedem Push auf `main` (`59eb3fa`, `241bfc8`,
+  `b667716`): gruen unter Node.js 22, 24 und 26.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Release-Commit `b667716`: alle **19 Szenarien** mit 166 Einzelpruefungen
+  bestanden, unter **Node-RED 5.0.10** und mit `--node-red 4` unter
+  **Node-RED 4.1.18**, jeweils mit **Nodemailer 10.6.4**. Das Kommando packte
+  dabei das Tarball mit der `shasum` aus der Tabelle oben. Am selben Tag hatte
+  der Kandidat dieselben Szenarien schon vor dem Merge des Kommandos bestanden.
+- Kontrolllauf `--control` mit Paket 1.0.2 und Nodemailer 10.2.1 unter
+  Node-RED 5.0.10: Alle fuenf Fehler traten auf. Die Domain wurde gekuerzt, ein
+  nicht wandelbares Attachment-Feld und ein Dateipfad mit Null-Byte beendeten
+  Node-RED, und Datei und URL wurden ohne Freigabe zugestellt. Die Szenarien 14
+  bis 17 koennen also fehlschlagen.
 - Editor unter Node-RED 5.0.10 im Browser: registrierte Paketversion 2.0.0,
   Palette, Bearbeitungsdialog mit beiden Checkboxen (aus bei einem Node ohne
   gespeicherte Einstellung) und Node-Hilfe geprueft; dabei wurde nichts
-  deployt.
+  deployt. Zuvor am selben Code unter Node-RED 5.0.7: Checkbox URLs gesetzt,
+  deployt, und die Freigabe wirkte zur Laufzeit.
 
-Grenzen: Die Szenarien 16 bis 19 liefen aus einer um sie ergaenzten Kopie des
-Praxistest-Kommandos; im Repository stehen sie erst, wenn diese Ergaenzung
-uebernommen ist. Lokal geprueft wurde nur unter Node.js 26.12.1 auf macOS;
-Node.js 22 und 24 deckt erst die CI des Pull Requests ab. Die Fixtures bieten
-weiterhin kein STARTTLS.
+Die Szenarien stehen unter [Praxistest-Kommando](#praxistest-kommando). Alle
+Testdienste wurden beendet.
 
-Offen nach dem Merge: Tag `v2.0.0`, GitHub-Release, npm-Publish und
-Katalogaktualisierung, jeweils erst nach ausdruecklicher Freigabe.
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI mit `npm test`, `npm audit` und `pack:check` ab,
+nicht der Praxistest. Geprueft wurden Node-RED 5.0.10 und 4.1.18, nicht die
+deklarierte Mindestversion 4.0.0. Die Fixtures bieten weiterhin kein STARTTLS.
+Die Editor-Pruefung im Browser war ein manueller Schritt.
+
+## Nachgewiesene Tests fuer 1.0.3
+
+Am 7. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1**:
+
+- `npm ci`, `npm test`: **73 Tests**, unveraendert gegenueber 1.0.2.
+- `npm run pack:check`: **11 Paketdateien**; `shasum` wie in der Tabelle unter
+  [Vorheriger Release 1.0.3](#vorheriger-release-103).
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
+  Ergebnis. Beides sind zeitabhaengige Ergebnisse, und `npm audit` kannte die
+  Advisories nicht, die den Release ausloesten.
+- CI fuer den Release-Commit im Pull Request und nach dem Push auf `main`:
+  gruen unter Node.js 22, 24 und 26.
+- Praxistest des finalen Tarballs mit **Nodemailer 10.6.4** unter
+  **Node-RED 5.0.10** und unter **Node-RED 4.1.18**: jeweils alle
+  **15 Laufzeitszenarien** mit 98 Einzelpruefungen bestanden. In beiden Laeufen
+  waren alle elf installierten Paketdateien bytegleich mit dem Tarball.
+- Kontrolllauf mit Paket 1.0.2 und Nodemailer 10.2.1 unter Node-RED 5.0.10:
+  Beide Fehler traten auf. Die Domain wurde gekuerzt, und der
+  Node-RED-Prozess beendete sich mit einer Uncaught Exception. Die Szenarien 14
+  und 15 koennen also fehlschlagen.
+- Editor, Palette, Bearbeitungsdialoge und Node-Hilfe im Browser geprueft. Die
+  Credentials-Abfrage des Editors lieferte fuer den Account nur `username` und
+  `has_password`, kein Passwort.
+
+Die 15 Szenarien sind die 13 aus der Liste unter
+[Nachgewiesene Tests fuer 1.0.2](#nachgewiesene-tests-fuer-102) und die
+Szenarien 14 und 15 unter [Praxistest-Kommando](#praxistest-kommando). Sie
+liefen wie bei 1.0.2 automatisiert ueber einen temporaeren Harness, der zum
+Zeitpunkt des Tests nicht versioniert war. Alle Testdienste wurden beendet.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI mit `npm test` ab, nicht der Praxistest. Geprueft
+wurden Node-RED 5.0.10 und 4.1.18, nicht die deklarierte Mindestversion 4.0.0.
+Die Fixtures bieten weder STARTTLS noch PIPELINING; TLS wurde nur als
+Protokollfehler gegen einen Klartext-Server geprueft. Von den Adressfehlern
+deckt der Praxistest nur die Kuerzung an Leerraum ab, nicht den IDN-Fall
+(GHSA-2g53-87p2-4qq8).
 
 ## Nachgewiesene Tests fuer 1.0.2
 
@@ -290,7 +421,8 @@ ohne Freigabe zugestellt, und ein Pfad mit Null-Byte beendet Node-RED.
 
 Nachweis fuer das Kommando selbst vom 7. Dezember 2026, **kein Release-Test**:
 Gepackt wurde der Arbeitsbaum auf dem Stand 1.0.2; das Tarball war bytegleich
-mit dem veroeffentlichten 1.0.2 (`shasum` wie oben). Installiert wurde dazu
+mit dem veroeffentlichten 1.0.2 (`shasum`
+`b250ea52f4955475cd47b39309f98366d5f65aad`). Installiert wurde dazu
 Nodemailer 10.6.4 als neueste Version im Bereich `^10.2.1`. Unter Node.js
 26.12.1 bestanden alle 15 Szenarien mit 98 Einzelpruefungen gegen Node-RED
 5.0.10 und gegen 4.1.18. Der Kontrolllauf `--control` (Paket 1.0.2 mit
@@ -298,7 +430,9 @@ Nodemailer 10.2.1) zeigte beide Fehler, die Szenario 14 und 15 abdecken. Ein
 voruebergehend in den Arbeitsbaum eingebauter Fehler (Versandfehler an
 Ausgang 1) liess Szenario 8 und 15 fehlschlagen und das Kommando mit Exitcode 1
 enden. Nach jedem Lauf, auch nach Abbruch per Signal, liefen keine Testdienste
-mehr und das temporaere Verzeichnis war entfernt.
+mehr und das temporaere Verzeichnis war entfernt. Als Release-Test lief das
+Kommando erstmals fuer 2.0.0, siehe
+[Nachgewiesene Tests fuer 2.0.0](#nachgewiesene-tests-fuer-200).
 
 Grenzen: Das Kommando prueft nur die Node.js-Version, mit der es gestartet
 wird, und wurde nur unter macOS ausgefuehrt. Node-RED 4.0.0 startete unter
