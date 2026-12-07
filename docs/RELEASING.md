@@ -77,12 +77,46 @@ npm audit
 3. Mit `npm pack --json` das konkrete Artefakt erzeugen. Dateiliste, Version,
    Abhaengigkeiten und Pruefsumme kontrollieren. Nur die vorgesehenen
    Laufzeitdateien, Beispiele, README, CHANGELOG und LICENSE ausliefern.
-4. Dieses Tarball in einer isolierten Node-RED-Umgebung mit lokalen
-   SMTP-Testservern pruefen. Keine produktiven Flows, echten Zugangsdaten oder
-   echten Empfaenger verwenden. Relevante Szenarien stehen in
-   [PROJECT_STATUS.md](PROJECT_STATUS.md#nachgewiesene-tests-fuer-102).
-   Runtime- und Node.js-Version sowie die tatsaechlich installierte
-   Nodemailer-Version protokollieren. Testdienste anschliessend beenden.
+4. Den Arbeitsbaum als Tarball in einer isolierten Node-RED-Umgebung mit
+   lokalen SMTP-Testservern pruefen. Dafuer gibt es ein versioniertes Kommando:
+
+   ```bash
+   node scripts/practice-test/run.js
+   node scripts/practice-test/run.js --node-red 4
+   ```
+
+   Es erzeugt das Tarball selbst mit `npm pack`, installiert Node-RED und das
+   Tarball in ein temporaeres Verzeichnis ausserhalb des Repositories, fuehrt
+   die Szenarien aus [PROJECT_STATUS.md](PROJECT_STATUS.md#praxistest-kommando)
+   aus, beendet alle Testdienste, entfernt das Verzeichnis und endet mit
+   Exitcode 0 (alles bestanden) oder 1. Ohne `--node-red` wird das aktuelle
+   `latest` installiert; der zweite Aufruf prueft die neueste 4.x. Der Lauf
+   braucht Zugriff auf die npm-Registry, verwendet sonst nur `127.0.0.1`,
+   Platzhalter-Zugangsdaten und reservierte Domains und laeuft unter der
+   Node.js-Version, mit der er gestartet wird.
+
+   - Die Ausgabe nennt `shasum` und `integrity` des geprueften Tarballs. Beide
+     muessen mit dem Artefakt aus Schritt 3 uebereinstimmen.
+   - Die Ausgabe nennt ausserdem die Node-RED-, die Node.js- und die
+     tatsaechlich installierte Nodemailer-Version; diese protokollieren.
+     Installiert wird wie durch den Palette-Manager die neueste
+     Nodemailer-Version im deklarierten Bereich. Weicht sie vom Lockfile ab,
+     hat `npm test` eine andere Version geprueft als der Praxistest.
+   - `--serve` haelt Runtime und Testflow offen, um Palette,
+     Bearbeitungsdialog und Node-Hilfe im Browser zu pruefen; Ende mit
+     Strg+C. Diese Sichtpruefung ist nicht automatisiert.
+   - `--control` installiert statt des Arbeitsbaums das Paket 1.0.2 mit
+     Nodemailer 10.2.1 und erwartet dort die Fehler, die Szenario 14 und 15
+     abdecken. Das belegt, dass diese beiden Szenarien fehlschlagen koennen.
+   - `--json <datei>` schreibt das Ergebnis zusaetzlich als JSON, `--keep`
+     behaelt das temporaere Verzeichnis mit dem Node-RED-Log.
+   - Das Kommando gehoert nicht zu `npm test` und laeuft nicht in der CI. Neue
+     Szenarien in `scripts/practice-test/scenarios.js` und in der Liste in
+     PROJECT_STATUS.md ergaenzen.
+
+   Auch bei zusaetzlichen manuellen Pruefungen keine produktiven Flows, echten
+   Zugangsdaten oder echten Empfaenger verwenden und Testdienste anschliessend
+   beenden.
 5. Ergebnis und Grenzen festhalten. Historische Testergebnisse nicht als
    erneuten Test ausgeben. Vor Freigabe muessen Aenderungen und Artefakt konkret
    pruefbar sein.
@@ -153,6 +187,7 @@ Kurzlebige Anmeldelinks und CLI-Sitzungsnummern nicht dauerhaft dokumentieren.
 
 `AGENTS.md` und `docs/` stehen nicht in `package.json.files`. Aenderungen nur in
 diesen Dateien brauchen keinen Versionssprung und keinen neuen npm-Release.
+Dasselbe gilt fuer den Praxistest unter `scripts/` und fuer `.github/`.
 Sie muessen separat in Git gesichert werden, damit auch andere Checkouts den
 Stand erhalten. Links aus diesen Dateien duerfen repository-relativ sein;
 Links aus der ausgelieferten README auf nicht mitgelieferte Dokumente sollten
