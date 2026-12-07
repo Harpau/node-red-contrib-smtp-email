@@ -35,6 +35,19 @@ npm audit
 
 - `npm audit` prueft bekannte Sicherheitsluecken. Es bestaetigt nicht, dass alle
   Abhaengigkeiten aktuell sind.
+- `npm audit`, Dependabot-Alerts und Dependabot-Sicherheitsupdates kennen nur
+  Advisories aus der GitHub Advisory Database. Nodemailer veroeffentlicht
+  Advisories zuerst im eigenen Repository; in der Datenbank erschienen sie
+  bisher erst Tage bis Wochen spaeter. Ein gruenes `npm audit` belegt deshalb
+  nicht, dass ein Nodemailer-Update keine Sicherheitskorrektur enthaelt. Vor
+  der Entscheidung ueber ein Update oder einen Dependabot-Pull-Request die
+  Repository-Advisories und die Release Notes aller Versionen oberhalb des
+  Lockfiles lesen:
+
+  ```bash
+  gh api "repos/nodemailer/nodemailer/security-advisories?per_page=30&sort=published&direction=desc" --jq '.[] | "\(.published_at[0:10]) \(.ghsa_id) \(.severity) behoben in \([.vulnerabilities[].patched_versions] | join(", ")): \(.summary)"'
+  gh api "repos/nodemailer/nodemailer/releases?per_page=30" --jq '.[] | "## \(.tag_name) (\(.published_at[0:10]))\n\(.body)\n"'
+  ```
 - `npm outdated` zeigt `current`, `wanted` und `latest`. Insbesondere
   `wanted = current` bei neuerem `latest` beachten: der erlaubte Versionsbereich
   kann einen Major-Sprung ausschliessen. Bei gefundenen Updates liefert der
