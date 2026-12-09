@@ -101,11 +101,19 @@ async function startSmtpSink(t) {
 }
 
 // Stands in for an internal service that only the Node-RED host can reach.
-async function startHttpFixture(t) {
+// With redirectTo it answers every request with a redirect to that URL.
+async function startHttpFixture(t, { redirectTo } = {}) {
   const sockets = new Set();
   const web = { requests: [] };
   const server = http.createServer((request, response) => {
     web.requests.push({ url: request.url, probe: request.headers["x-probe"] });
+
+    if (redirectTo) {
+      response.writeHead(302, { location: redirectTo });
+      response.end();
+      return;
+    }
+
     response.writeHead(200, { "content-type": "text/plain" });
     response.end(URL_BODY);
   });
@@ -290,6 +298,21 @@ test("a node that allows URLs fetches a URL but still reads no file", { timeout:
   assert.deepEqual(await send(node, [{ path: file }]), { output: 2, error: FILE_REFUSED });
   assert.equal(sink.messages.length, 1);
   assert.equal(carries(sink, FILE_BODY), false);
+});
+
+// Nodemailer up to 10.6.4 passed every header except Authorization, Cookie and
+// Proxy-Authorization on to the target of a redirect (GHSA-qmf5-h269-h7pm).
+// Another port on the loopback interface is another origin.
+test("a URL attachment keeps its request headers from the origin it is redirected to", { timeout: 10000 }, async (t) => {
+  const { sink, web, account } = await startFixtures(t);
+  const entry = await startHttpFixture(t, { redirectTo: `${web.url}/moved` });
+  const node = createSendNode(account, { allowUrlAccess: true });
+  const attachment = { href: `${entry.url}/report`, httpHeaders: { "x-probe": "from-attachment" } };
+
+  assert.deepEqual(await send(node, [attachment]), { output: 1, error: undefined });
+  assert.deepEqual(entry.requests, [{ url: "/report", probe: "from-attachment" }]);
+  assert.deepEqual(web.requests, [{ url: "/moved", probe: undefined }]);
+  assert.equal(carries(sink, URL_BODY), true);
 });
 
 test("attachment values that can end the process inside Nodemailer fail on output 2", { timeout: 10000 }, async (t) => {
