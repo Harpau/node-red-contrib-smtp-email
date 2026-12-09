@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Opening and saving a send node in the editor preserves disabled file and URL
+  access, including when an imported flow stored the switches as text.
+
 ## 2.0.0 (2026-12-07)
 
 ### Breaking

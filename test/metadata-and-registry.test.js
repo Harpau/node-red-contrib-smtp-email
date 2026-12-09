@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const vm = require("node:vm");
 
 const rootDir = path.resolve(__dirname, "..");
 const packageJsonPath = path.join(rootDir, "package.json");
@@ -248,6 +249,60 @@ test("smtp send editor offers file and URL access for attachments switched off",
   for (const text of ["<code>path</code>", "<code>href</code>", "<b>Files</b>", "<b>URLs</b>", "off by default"]) {
     assert.ok(helpSource.includes(text), `node help must mention ${text}`);
   }
+});
+
+test("editing imported attachment permissions saves explicit booleans for the runtime", () => {
+  const type = "smtp-email send";
+  const runtimePath = getRegistryNodes()[type];
+  const html = readProjectFile(getHtmlPathForRuntimePath(runtimePath));
+  const inputs = {
+    "node-input-allowFileAccess": { checked: false },
+    "node-input-allowUrlAccess": { checked: false },
+  };
+  let editor;
+  vm.runInNewContext(getEditorRegistrationSource(html, type), {
+    RED: { nodes: { registerType(name, definition) { editor = definition; } } },
+    document: { getElementById(id) { return inputs[id]; } },
+  });
+
+  let SendNode;
+  require(path.join(rootDir, runtimePath))({ nodes: {
+    registerType(name, constructor) { SendNode = constructor; },
+    createNode(node) { node.on = () => {}; },
+    getNode() { return null; },
+  } });
+  const file = inputs["node-input-allowFileAccess"];
+  const url = inputs["node-input-allowUrlAccess"];
+  const cases = [
+    [{}, false, false],
+    [{ allowFileAccess: "false", allowUrlAccess: "true" }, false, true],
+    [{ allowFileAccess: true, allowUrlAccess: false }, true, false],
+    [{ allowFileAccess: "true", allowUrlAccess: "false" }, true, false],
+    [{ allowFileAccess: 1, allowUrlAccess: "yes" }, false, false],
+    [{ allowFileAccess: null, allowUrlAccess: {} }, false, false],
+  ];
+
+  for (const [imported, fileEnabled, urlEnabled] of cases) {
+    const config = { ...imported };
+    // Node-RED initially populates native checkbox properties from the saved values.
+    file.checked = Boolean(config.allowFileAccess);
+    url.checked = Boolean(config.allowUrlAccess);
+    editor.oneditprepare.call(config);
+    assert.deepEqual([file.checked, url.checked], [fileEnabled, urlEnabled]);
+    assert.deepEqual(config, imported);
+
+    editor.oneditsave.call(config);
+    assert.deepEqual(config, { allowFileAccess: fileEnabled, allowUrlAccess: urlEnabled });
+    assert.deepEqual(new SendNode(config).attachmentAccess, config);
+  }
+
+  const edited = { allowFileAccess: 1, allowUrlAccess: "true" };
+  editor.oneditprepare.call(edited);
+  file.checked = true;
+  url.checked = false;
+  editor.oneditsave.call(edited);
+  assert.deepEqual(edited, { allowFileAccess: true, allowUrlAccess: false });
+  assert.deepEqual(new SendNode(edited).attachmentAccess, edited);
 });
 
 test("smtp account editor keeps credentials out of defaults", () => {

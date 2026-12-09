@@ -1,5 +1,7 @@
 <script type="text/javascript">
 (function() {
+  const attachmentAccessOptions = ["allowFileAccess", "allowUrlAccess"];
+
   RED.nodes.registerType("smtp-email send", {
     category: "network",
     color: "#d8edf7",
@@ -32,6 +34,17 @@
     outputLabels: ["sent", "failed"],
     icon: "font-awesome/fa-envelope",
     paletteLabel: "smtp email send",
+    oneditprepare: function() {
+      // Imported values use the same explicit opt-in as the runtime.
+      for (const option of attachmentAccessOptions) {
+        document.getElementById("node-input-" + option).checked = this[option] === true || this[option] === "true";
+      }
+    },
+    oneditsave: function() {
+      for (const option of attachmentAccessOptions) {
+        this[option] = document.getElementById("node-input-" + option).checked;
+      }
+    },
     label: function() {
       return this.name || "smtp email send";
     }
