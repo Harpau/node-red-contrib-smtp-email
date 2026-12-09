@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The IMAP forwarding example fetches on manual request, includes attachment
+  content, and leaves deletion to the acknowledgement after SMTP acceptance.
 - Opening and saving a send node in the editor preserves disabled file and URL
   access, including when an imported flow stored the switches as text.
 - **Breaking for authenticated plaintext accounts:** Both the startup check

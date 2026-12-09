@@ -234,38 +234,32 @@ deploy.
 
 ## IMAP Forwarding
 
-This package does not include IMAP receive, delete, move, flag or acknowledge
-features. IMAP integration happens only through the Node-RED message object.
-
-Recommended flow:
-
-```text
-imap email in -> smtp email send -> imap email ack
-```
-
-Configure the `To` field on `smtp email send`, for example as the fixed string
-`recipient@example.invalid`. Leave the default `msg.email` mappings for subject,
-body, HTML, reply-to and attachments when forwarding messages from
-`imap email in`.
-
-The example flow is available at:
+To run the example, install `@compeso/node-red-contrib-imap-email` in the same
+Node-RED user directory and import
+[the forwarding flow](examples/imap-forward-to-smtp.json) from the editor's
+examples menu. The two packages exchange the Node-RED message object.
 
 ```text
-examples/imap-forward-to-smtp.json
+Fetch mail (Inject) -> imap email in -> smtp email send -> imap email ack
 ```
 
-In this flow, SMTP output 1 goes to `imap email ack`. SMTP output 2 goes to a
-debug node. Do not wire the failure output to an IMAP acknowledgement node,
-otherwise an original email could be acknowledged after a failed forward.
+Configure both accounts and the new `To` recipient before deploying. The SMTP
+account in the example requires STARTTLS on port 587. Click **Fetch mail** to
+read a batch from INBOX. The example enables **Attachments** on `imap email in`
+so attachment bytes reach `msg.email.attachments`. Enable this option when
+building your own forwarding flow. The IMAP input's **Expunge window** option
+is off, and the SMTP send node uses its default field mappings for mail content.
 
-Partial recipient acceptance is a successful send: output 1 can trigger the
-IMAP acknowledgement even when some recipients are rejected. The example's
-acknowledgement deletes the original email in this case. This is intentional;
-see [Delivery Semantics](#delivery-semantics) for details.
+SMTP output 1 passes the original message and its unchanged `msg.imap.ackToken`
+to the IMAP acknowledgement, which deletes the source email on a server with
+UIDPLUS. Partial recipient acceptance can trigger this deletion. Inspect
+`msg.smtpEmail.rejected` before acknowledgement if every recipient must accept
+the message. SMTP output 2 goes only to the SMTP error display.
 
-`msg.imap` belongs to the IMAP package. `smtp email send` keeps the original
-message object moving through the flow and does not remove or replace
-`msg.imap.ackToken`.
+IMAP fetch and acknowledgement errors have their own debug outputs. If SMTP
+accepts the email and the acknowledgement fails, or Node-RED restarts between
+the two steps, a later fetch can forward the same email again. See
+[Delivery Semantics](#delivery-semantics).
 
 ## Delivery Semantics
 

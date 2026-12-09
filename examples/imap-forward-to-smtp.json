@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Forward IMAP email via SMTP",
     "disabled": false,
-    "info": "Configure both accounts and the new recipient in Node-RED before deploying. The SMTP send node checks its connection when it starts. A connected status records a successful check, not guaranteed email delivery. The check sends no email and never triggers IMAP acknowledgement.\n\nOutput 1 acknowledges and deletes the original email after SMTP reports success. Partial recipient acceptance is intentionally treated as success: if at least one recipient is accepted, rejected recipients in msg.smtpEmail.rejected do not prevent this acknowledgement. Inspect that list before acknowledgement if your flow requires acceptance for every recipient. Output 2 is for failures and must not be wired to the IMAP acknowledgement node. msg.imap.ackToken is preserved unchanged."
+    "info": "Install @compeso/node-red-contrib-imap-email, configure both accounts and set the new recipient before deploying. The SMTP connection check sends no mail. Click Fetch mail to start forwarding messages and their attachments from INBOX.\n\nSMTP output 1 passes the unchanged msg.imap.ackToken to the delete acknowledgement, including when only some recipients were accepted. Inspect msg.smtpEmail.rejected before acknowledgement if every recipient must accept the message. An acknowledgement failure after SMTP acceptance can lead to duplicate delivery on a later fetch. The debug nodes show failures separately."
   },
   {
     "id": "imap-account-placeholder",
@@ -13,7 +13,7 @@
     "host": "imap.example.invalid",
     "port": 993,
     "secure": true,
-    "rejectUnauthorized": true
+    "tlsRejectUnauthorized": true
   },
   {
     "id": "smtp-account-placeholder",
@@ -22,8 +22,24 @@
     "host": "smtp.example.invalid",
     "port": 587,
     "secure": false,
+    "requireTLS": true,
     "rejectUnauthorized": true,
     "from": "forwarder@example.invalid"
+  },
+  {
+    "id": "fetch-imap-mail",
+    "type": "inject",
+    "z": "flow-imap-forward-smtp",
+    "name": "Fetch mail",
+    "props": [{"p": "payload"}],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "payload": "",
+    "payloadType": "date",
+    "x": 110,
+    "y": 120,
+    "wires": [["imap-email-in"]]
   },
   {
     "id": "imap-email-in",
@@ -31,10 +47,17 @@
     "z": "flow-imap-forward-smtp",
     "name": "imap email in",
     "account": "imap-account-placeholder",
+    "mailbox": "INBOX",
+    "includeAttachments": true,
+    "expungeDeletedFront": false,
+    "x": 310,
+    "y": 120,
     "wires": [
       [
         "smtp-forward-send"
-      ]
+      ],
+      ["imap-fetch-error"],
+      []
     ]
   },
   {
@@ -63,6 +86,8 @@
     "attachmentsValue": "email.attachments",
     "allowFileAccess": false,
     "allowUrlAccess": false,
+    "x": 530,
+    "y": 100,
     "wires": [
       [
         "imap-email-ack"
@@ -78,7 +103,24 @@
     "z": "flow-imap-forward-smtp",
     "name": "imap email ack",
     "account": "imap-account-placeholder",
-    "action": "delete",
+    "actionMode": "delete",
+    "x": 760,
+    "y": 80,
+    "wires": [[], ["imap-ack-error"], []]
+  },
+  {
+    "id": "imap-fetch-error",
+    "type": "debug",
+    "z": "flow-imap-forward-smtp",
+    "name": "IMAP fetch failed",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "\"IMAP fetch or parse failed\"",
+    "targetType": "jsonata",
+    "x": 540,
+    "y": 200,
     "wires": []
   },
   {
@@ -92,6 +134,23 @@
     "tostatus": false,
     "complete": "smtpEmail.error",
     "targetType": "msg",
+    "x": 780,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "imap-ack-error",
+    "type": "debug",
+    "z": "flow-imap-forward-smtp",
+    "name": "IMAP acknowledgement failed",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "imapAck.ok",
+    "targetType": "msg",
+    "x": 1030,
+    "y": 120,
     "wires": []
   }
 ]
