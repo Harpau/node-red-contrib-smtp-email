@@ -39,13 +39,28 @@ settings:
 
 - SMTP host, for example `smtp.example.invalid`
 - SMTP port
-- TLS from connection start
+- TLS from connection start or a STARTTLS upgrade
 - certificate validation
 - default sender address, for example `forwarder@example.invalid`
 - SMTP login values stored as Node-RED credentials
 
-Login values are stored through Node-RED's credential mechanism. They are not
-message fields and should not be added to example flows or logs.
+Store the username and password together in the account's Node-RED credentials.
+Leave both empty for an anonymous relay. The startup check and every send use
+the same connection policy.
+
+| Account settings | Connection policy |
+| --- | --- |
+| TLS from connection start (`secure`), typically port 465 | TLS begins immediately. |
+| Username and password, without implicit TLS, typically port 587 | STARTTLS must succeed before login. Authentication must succeed before sending. |
+| Anonymous relay, without implicit TLS | The node upgrades to TLS when offered. Enable **Require STARTTLS** (`requireTLS`) to make the upgrade mandatory. |
+
+Certificate validation is enabled by default for both TLS modes. An account
+with only one login field filled fails before connecting.
+
+**Upgrading an existing account:** These rules also apply to saved flows. If
+an authenticated relay previously accepted mail over plaintext or skipped
+login, configure its TLS and authentication settings before deploying. For an
+intentionally anonymous relay, clear both credential fields.
 
 ### smtp email send
 
@@ -301,7 +316,8 @@ values from your own environment inside Node-RED.
 
 ## Development Checks
 
-Before larger changes, run:
+The SMTP integration tests use the `openssl` command to generate a temporary
+certificate for the local test relay. With OpenSSL available on your PATH, run:
 
 ```bash
 npm install

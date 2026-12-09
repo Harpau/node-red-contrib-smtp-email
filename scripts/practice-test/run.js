@@ -22,6 +22,7 @@ const path = require("node:path");
 
 const { HOST_FILE_BODY, startHttpFixture, startSilentFixture, startSmtpFixture } = require("./fixtures");
 const { HarnessError, NodeRedRuntime, waitUntil } = require("./runtime");
+const { createTestCertificate } = require("./tls-material");
 const {
   createProbe,
   createReport,
@@ -72,7 +73,7 @@ Optionen:
 Exitcode: 0 = alle Pruefungen bestanden, 1 = Pruefung fehlgeschlagen, Abbruch
 oder Fehler beim Aufbau der Testumgebung.
 
-Braucht Zugriff auf die npm-Registry. Gehoert nicht zu npm test.
+Braucht Zugriff auf die npm-Registry und openssl fuer das kurzlebige Testzertifikat. Gehoert nicht zu npm test.
 `;
 
 class UsageError extends Error {}
@@ -363,8 +364,9 @@ async function setUp(session, meta) {
     fixtures[name] = await starting;
     session.fixtures.push(fixtures[name]);
   };
-  await open("auth", startSmtpFixture({ mode: "auth" }));
-  await open("relay", startSmtpFixture({ mode: "noauth" }));
+  const certificate = createTestCertificate(workDir);
+  await open("auth", startSmtpFixture({ mode: "auth", certificate }));
+  await open("relay", startSmtpFixture({ mode: "noauth", certificate }));
   await open("silent", startSilentFixture());
   await open("web", startHttpFixture());
   // A file of this host that attachment entries try to send.
@@ -375,6 +377,7 @@ async function setUp(session, meta) {
     redJs: nodeRed.redJs,
     userDir: installed.dir,
     logPath: path.join(workDir, "node-red.log"),
+    certPath: certificate.certPath,
     track: (child) => track(session, child),
   });
   session.runtime = runtime;

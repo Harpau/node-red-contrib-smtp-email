@@ -380,9 +380,9 @@ async function restartSharesOneProbe({ runtime, probe, report: { scenario, check
   const conns = fixtures.auth.since(authMark);
   check("genau eine SMTP-Verbindung fuer beide Nodes (geteilte Pruefung)",
     conns.length === 1, conns.map((c) => c.verbs));
-  check("die Pruefung authentifiziert sich mit den gespeicherten Credentials",
-    conns.length > 0 && conns.every((c) => c.authenticated && c.authAttempts === 1),
-    conns.map((c) => c.authAttempts));
+  check("die Pruefung authentifiziert sich nach STARTTLS mit den gespeicherten Credentials",
+    conns.length > 0 && conns.every((c) => c.tls && c.verbs.includes("STARTTLS")
+      && c.authenticated && c.authAttempts === 1), conns.map((c) => c.verbs));
   check("keine E-Mail: weder MAIL noch RCPT noch DATA", noMail(conns), conns.map((c) => c.verbs));
   check("keine Ausgangsnachricht an den Debug-Nodes",
     probe.noOutputSince(mark), probe.debugSince(mark).map((d) => d.name));
@@ -560,8 +560,9 @@ async function partialDelivery({ probe, report: { scenario, check }, fixtures })
   const conns = fixtures.auth.since(authMark);
   const sent = conns.find((c) => c.messages.length > 0) || { messages: [""], rcptAccepted: [], rcptRejected: [] };
   const data = sent.messages[0];
-  check("eine authentifizierte Verbindung liefert genau eine Nachricht",
-    conns.length === 1 && sent.authenticated === true && sent.messages.length === 1,
+  check("eine mit STARTTLS gesicherte und authentifizierte Verbindung liefert genau eine Nachricht",
+    conns.length === 1 && sent.tls && sent.verbs.includes("STARTTLS")
+      && sent.authenticated && sent.messages.length === 1,
     conns.map((c) => c.verbs));
   check("Envelope-Absender ist der Default des Accounts",
     sent.mailFrom === "sender@example.invalid", sent.mailFrom);
@@ -637,6 +638,23 @@ async function serverWithoutAuth({ probe, report: { scenario, check }, fixtures 
   check("keine erfolgreiche Anmeldung, keine E-Mail, keine Ausgangsnachricht",
     conns.every((c) => !c.authenticated) && noMail(conns) && probe.noOutputSince(mark),
     conns.map((c) => c.verbs));
+
+  const { debug, sent } = await sendThroughRelay(probe, fixtures.relay);
+  check("Versand mit konfiguriertem Login geht nur an Ausgang 2, mit Fehlermeldung und Ack-Token",
+    debug.length === 1 && debug[0].nodeId === IDS.dbg2 && Boolean(debug[0].msg?.smtpEmail?.error)
+      && debug[0].msg?.imap?.ackToken === "practice-ack-token-plain", debug.map((d) => d.name));
+  check("nach STARTTLS scheitert die Anmeldung vor MAIL, RCPT und DATA",
+    sent.length === 1 && sent[0].tls && sent[0].authAttempts === 1 && noMail(sent),
+    sent.map((c) => c.verbs));
+}
+
+async function sendThroughRelay(probe, relay) {
+  const mark = probe.mark();
+  const connectionMark = relay.mark();
+  await probe.inject("plain");
+  await probe.waitForOutput(mark);
+  await settle();
+  return { debug: probe.debugSince(mark), sent: relay.since(connectionMark) };
 }
 
 async function relayWithoutCredentials({ probe, report: { scenario, check }, fixtures }) {
@@ -658,6 +676,15 @@ async function relayWithoutCredentials({ probe, report: { scenario, check }, fix
     conns.length === 1 && !conns[0].verbs.includes("AUTH"), conns.map((c) => c.verbs));
   check("keine E-Mail und keine Ausgangsnachricht",
     noMail(conns) && probe.noOutputSince(mark), conns.map((c) => c.verbs));
+
+  const { debug, sent } = await sendThroughRelay(probe, fixtures.relay);
+  check("Versand ohne Login geht nur an Ausgang 1, mit akzeptiertem Empfaenger und Ack-Token",
+    debug.length === 1 && debug[0].nodeId === IDS.dbg1
+      && sameJson(debug[0].msg?.smtpEmail?.accepted, ["accepted@example.invalid"])
+      && debug[0].msg?.imap?.ackToken === "practice-ack-token-plain", debug.map((d) => d.name));
+  check("das Relay erhaelt genau eine Nachricht ohne AUTH",
+    sent.length === 1 && !sent[0].verbs.includes("AUTH") && sent[0].messages.length === 1,
+    sent.map((c) => c.verbs));
 }
 
 async function tlsProtocolError({ probe, report: { scenario, check }, fixtures }) {

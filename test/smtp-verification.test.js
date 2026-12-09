@@ -44,6 +44,7 @@ test("verification checks account credentials with a separate bounded transport"
   assert.equal(closes, 1);
   assert.deepEqual(options, {
     host: "smtp.example.invalid", port: 465, secure: true,
+    requireTLS: false,
     tls: { rejectUnauthorized: true },
     auth: { user: "test-user", pass: "test-password" },
     forceAuth: true,
@@ -65,7 +66,24 @@ test("verification supports a relay without credentials and honors TLS settings"
   assert.equal(options.auth, undefined);
   assert.equal(options.forceAuth, false);
   assert.equal(options.secure, false);
+  assert.equal(options.requireTLS, false);
   assert.equal(options.tls.rejectUnauthorized, false);
+});
+
+test("verification requires STARTTLS for stored credentials and for relays configured to require it", async () => {
+  for (const overrides of [{}, { requireTLS: "false" }, { credentials: {}, requireTLS: "true" }]) {
+    const smtpAccount = account({ secure: "false", port: 587, ...overrides });
+    let options;
+    assert.equal(await verifySmtpAccount({
+      account: smtpAccount,
+      transportFactory(value) {
+        options = value;
+        return { async verify() { return true; } };
+      },
+    }), "connected");
+    assert.equal(options.requireTLS, true);
+    assert.equal(options.forceAuth, Boolean(smtpAccount.credentials.username));
+  }
 });
 
 test("invalid accounts fail before any network operation", async () => {

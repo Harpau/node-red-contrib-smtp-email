@@ -65,10 +65,11 @@ module.exports = {
 }
 
 class NodeRedRuntime {
-  constructor({ redJs, userDir, logPath, port, track = () => {} }) {
+  constructor({ redJs, userDir, logPath, certPath, port, track = () => {} }) {
     this.redJs = redJs;
     this.userDir = userDir;
     this.logPath = logPath;
+    this.certPath = certPath;
     this.port = port;
     this.track = track;
     this.settingsPath = path.join(userDir, "settings.js");
@@ -100,7 +101,7 @@ class NodeRedRuntime {
         cwd: this.userDir,
         // Node-RED picks its log language from the locale. The scenarios read
         // the English log, whatever the calling shell uses.
-        env: { ...process.env, LC_ALL: "en_US.UTF-8" },
+        env: { ...process.env, LC_ALL: "en_US.UTF-8", NODE_EXTRA_CA_CERTS: this.certPath },
         stdio: ["ignore", "pipe", "pipe"],
       },
     );

@@ -8,6 +8,7 @@ module.exports = function registerSmtpEmailAccountNode(RED) {
     this.host = config.host;
     this.port = config.port;
     this.secure = config.secure;
+    this.requireTLS = config.requireTLS;
     this.rejectUnauthorized = config.rejectUnauthorized;
     this.from = config.from;
   }

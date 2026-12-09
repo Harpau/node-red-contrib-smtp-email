@@ -4,6 +4,10 @@
 
 - Opening and saving a send node in the editor preserves disabled file and URL
   access, including when an imported flow stored the switches as text.
+- **Breaking for authenticated plaintext accounts:** Both the startup check
+  and every send require a complete username/password pair and successful
+  authentication over implicit TLS or STARTTLS. This applies to existing
+  accounts. Anonymous relays can optionally require STARTTLS.
 
 ## 2.0.0 (2026-12-07)
 

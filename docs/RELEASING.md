@@ -94,7 +94,9 @@ npm audit
    `latest` installiert; der zweite Aufruf prueft die neueste 4.x. Der Lauf
    braucht Zugriff auf die npm-Registry, verwendet sonst nur `127.0.0.1`,
    Platzhalter-Zugangsdaten und reservierte Domains und laeuft unter der
-   Node.js-Version, mit der er gestartet wird.
+   Node.js-Version, mit der er gestartet wird. Fuer den SMTP-Testserver
+   erzeugen der Praxistest und die Integrationstests in `npm test` mit dem
+   Kommando `openssl` ein kurzlebiges Zertifikat.
 
    - Die Ausgabe nennt `shasum` und `integrity` des geprueften Tarballs. Beide
      muessen mit dem Artefakt aus Schritt 3 uebereinstimmen.

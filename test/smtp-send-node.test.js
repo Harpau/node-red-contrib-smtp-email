@@ -420,6 +420,8 @@ test("smtp send node sends mapped fields through an injected transport", async (
     host: "smtp.example.invalid",
     port: 587,
     secure: false,
+    requireTLS: true,
+    forceAuth: true,
     tls: {
       rejectUnauthorized: true,
     },

@@ -5,6 +5,7 @@
 
 const http = require("node:http");
 const net = require("node:net");
+const tls = require("node:tls");
 
 // Placeholder login used only by these fixtures.
 const FIXTURE_USER = "practice-user@example.invalid";
@@ -34,20 +35,23 @@ function closeServer(server, sockets) {
   });
 }
 
-// mode "auth": advertises AUTH PLAIN and requires it before MAIL.
+// mode "auth": requires AUTH PLAIN before MAIL. Login succeeds only over TLS.
 // mode "noauth": advertises no AUTH and relays without login.
 // Both reject every recipient whose address starts with "rejected".
-async function startSmtpFixture({ mode }) {
+async function startSmtpFixture({ mode, certificate, implicitTls = false }) {
   const connections = [];
   const sockets = new Set();
+  const secureContext = certificate && tls.createSecureContext(certificate);
 
-  const server = net.createServer((socket) => {
+  function onConnection(connection) {
+    let socket = connection;
     const record = {
       index: connections.length,
       openedAt: Date.now(),
       verbs: [],
       authAttempts: 0,
       authenticated: false,
+      tls: Boolean(connection.encrypted),
       mailFrom: null,
       rcptAccepted: [],
       rcptRejected: [],
@@ -55,10 +59,8 @@ async function startSmtpFixture({ mode }) {
       sawBinary: false,
     };
     connections.push(record);
-    sockets.add(socket);
-    socket.on("close", () => {
+    connection.on("close", () => {
       record.closedAt = Date.now();
-      sockets.delete(socket);
     });
     socket.on("error", () => {});
     socket.write("220 fixture.example.invalid ESMTP practice fixture\r\n");
@@ -66,7 +68,7 @@ async function startSmtpFixture({ mode }) {
     let pending = "";
     let inData = false;
 
-    socket.on("data", (chunk) => {
+    function onData(chunk) {
       // A TLS ClientHello against this plaintext fixture is binary data.
       if (chunk.length > 0 && chunk[0] === 0x16 && record.verbs.length === 0) {
         record.sawBinary = true;
@@ -97,15 +99,28 @@ async function startSmtpFixture({ mode }) {
         record.verbs.push(verb);
 
         if (verb === "EHLO" || verb === "HELO") {
-          socket.write(mode === "auth"
-            ? "250-fixture.example.invalid\r\n250 AUTH PLAIN\r\n"
-            : "250 fixture.example.invalid\r\n");
+          if (secureContext && !record.tls) {
+            socket.write("250-fixture.example.invalid\r\n250 STARTTLS\r\n");
+          } else {
+            socket.write(mode === "auth"
+              ? "250-fixture.example.invalid\r\n250 AUTH PLAIN\r\n"
+              : "250 fixture.example.invalid\r\n");
+          }
+        } else if (verb === "STARTTLS" && secureContext && !record.tls) {
+          connection.removeListener("data", onData);
+          pending = "";
+          connection.write("220 2.0.0 Begin TLS negotiation\r\n");
+          socket = new tls.TLSSocket(connection, { isServer: true, secureContext });
+          socket.on("error", () => {});
+          socket.once("secure", () => { record.tls = true; });
+          socket.on("data", onData);
+          return;
         } else if (verb === "AUTH") {
           record.authAttempts += 1;
           const [, method, value] = line.split(" ");
           const expected = `\0${FIXTURE_USER}\0${FIXTURE_PASS}`;
           const actual = Buffer.from(value || "", "base64").toString("utf8");
-          if (mode === "auth" && method === "PLAIN" && actual === expected) {
+          if (mode === "auth" && record.tls && method === "PLAIN" && actual === expected) {
             record.authenticated = true;
             socket.write("235 2.7.0 Authentication successful\r\n");
           } else {
@@ -142,7 +157,15 @@ async function startSmtpFixture({ mode }) {
           socket.write("502 5.5.1 command not implemented\r\n");
         }
       }
-    });
+    }
+
+    socket.on("data", onData);
+  }
+
+  const server = implicitTls ? tls.createServer(certificate, onConnection) : net.createServer(onConnection);
+  server.on("connection", (rawSocket) => {
+    sockets.add(rawSocket);
+    rawSocket.on("close", () => sockets.delete(rawSocket));
   });
 
   const port = await listen(server);

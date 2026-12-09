@@ -1,152 +1,174 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const net = require("node:net");
-const tls = require("node:tls");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const test = require("node:test");
+const tls = require("node:tls");
+const nodemailer = require("nodemailer");
 
-const { verifySmtpAccount } = require("../lib/smtp-transport");
+const { createSmtpTransport, verifySmtpAccount } = require("../lib/smtp-transport");
+const { FIXTURE_USER, FIXTURE_PASS, startSmtpFixture } = require("../scripts/practice-test/fixtures");
+const { createTestCertificate } = require("../scripts/practice-test/tls-material");
 
-// Placeholder values used only by the in-process SMTP fixture.
-const fixtureCredentials = {
-  username: "verification@example.invalid",
-  password: "placeholder-password",
-};
+let certificate;
 
-async function startSmtpFixture(t, { advertiseAuth = true } = {}) {
-  const sockets = new Set();
-  const commands = [];
-  const server = net.createServer((socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
-    // TLS mismatch and failed verification intentionally close these sockets.
-    socket.on("error", () => {});
-    socket.setEncoding("utf8");
-    socket.write("220 smtp.example.invalid SMTP verification fixture\r\n");
-    let pending = "";
-
-    socket.on("data", (chunk) => {
-      pending += chunk;
-      let boundary;
-      while ((boundary = pending.indexOf("\r\n")) !== -1) {
-        const line = pending.slice(0, boundary);
-        pending = pending.slice(boundary + 2);
-        const [command, method, value] = line.split(" ");
-        commands.push(command.toUpperCase());
-
-        switch (command.toUpperCase()) {
-          case "EHLO":
-          case "HELO":
-            socket.write(advertiseAuth
-              ? "250-smtp.example.invalid\r\n250 AUTH PLAIN\r\n"
-              : "250 smtp.example.invalid\r\n");
-            break;
-          case "AUTH": {
-            const expected = `\0${fixtureCredentials.username}\0${fixtureCredentials.password}`;
-            const actual = Buffer.from(value || "", "base64").toString("utf8");
-            if (advertiseAuth && method === "PLAIN" && actual === expected) {
-              socket.write("235 2.7.0 Authentication successful\r\n");
-            } else {
-              socket.write("535 5.7.8 Authentication failed\r\n");
-            }
-            break;
-          }
-          case "QUIT":
-            socket.end("221 2.0.0 Closing connection\r\n");
-            break;
-          default:
-            // This fixture never accepts or delivers a message.
-            socket.write("502 5.5.1 Command not implemented\r\n");
-        }
-      }
-    });
-  });
-
-  t.after(async () => {
-    for (const socket of sockets) {
-      socket.destroy();
-    }
-    if (server.listening) {
-      await new Promise((resolve, reject) => {
-        server.close((error) => error ? reject(error) : resolve());
-      });
-    }
-  });
-
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.removeListener("error", reject);
-      resolve();
-    });
-  });
-
-  const address = server.address();
-  return {
-    commands,
-    account: {
-      host: address.address,
-      port: address.port,
-      secure: false,
-      rejectUnauthorized: true,
-      credentials: { ...fixtureCredentials },
-    },
-  };
+// Verify the actual peer certificate without changing trust for other tests.
+function trustedTransport(options) {
+  return nodemailer.createTransport({ ...options, tls: { ...options.tls, ca: certificate.cert } });
 }
 
-// Creating the first secure context in a process loads the certificate store,
-// which can take about a second while the test files run in parallel. Pay that
-// cost here so the TLS test below measures only the verification itself.
 test.before(() => {
+  // Warm up the system certificate store outside the verification deadline.
   tls.createSecureContext();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "smtp-email-tls-"));
+  test.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  certificate = createTestCertificate(directory);
 });
 
-function assertNoMessageSent(commands) {
-  assert.equal(commands.includes("MAIL"), false);
-  assert.equal(commands.includes("RCPT"), false);
-  assert.equal(commands.includes("DATA"), false);
+async function start(t, options = {}) {
+  const fixture = await startSmtpFixture({ mode: "auth", certificate, ...options });
+  t.after(() => fixture.close());
+  const account = {
+    host: "127.0.0.1",
+    port: fixture.port,
+    secure: options.implicitTls === true,
+    rejectUnauthorized: true,
+    credentials: { username: FIXTURE_USER, password: FIXTURE_PASS },
+  };
+
+  return { fixture, account };
 }
 
-test("real SMTP verification authenticates successfully without sending an email", { timeout: 5000 }, async (t) => {
-  const { account, commands } = await startSmtpFixture(t);
+function verify(account, transportFactory = trustedTransport) {
+  return verifySmtpAccount({ account, transportFactory, timeoutMs: 4000 });
+}
 
-  assert.equal(await verifySmtpAccount({ account, timeoutMs: 2000 }), "connected");
-  assert.equal(commands.includes("EHLO"), true);
-  assert.equal(commands.includes("AUTH"), true);
-  assertNoMessageSent(commands);
-});
+async function send(account, transportFactory = trustedTransport) {
+  const transport = createSmtpTransport({ account, transportFactory });
+  try {
+    return await transport.sendMail({
+      from: "sender@example.invalid",
+      to: "recipient@example.invalid",
+      text: "SMTP fixture message",
+    });
+  } finally {
+    transport.close();
+  }
+}
 
-test("real SMTP verification maps rejected credentials to auth failed", { timeout: 5000 }, async (t) => {
-  const { account, commands } = await startSmtpFixture(t);
+function assertNoMessage(connection) {
+  assert.equal(connection.verbs.includes("MAIL"), false);
+  assert.equal(connection.verbs.includes("RCPT"), false);
+  assert.equal(connection.verbs.includes("DATA"), false);
+  assert.deepEqual(connection.messages, []);
+}
+
+for (const implicitTls of [false, true]) {
+  const mode = implicitTls ? "implicit TLS" : "STARTTLS";
+  test(`real SMTP authenticates over verified ${mode} for verification and delivery`, { timeout: 10000 }, async (t) => {
+    const { account, fixture } = await start(t, { implicitTls });
+
+    assert.equal(await verify(account), "connected");
+    assert.equal(fixture.connections.length, 1);
+    assertNoMessage(fixture.connections[0]);
+
+    const info = await send(account);
+    assert.deepEqual(info.accepted, ["recipient@example.invalid"]);
+    assert.equal(fixture.connections.length, 2);
+    for (const connection of fixture.connections) {
+      assert.equal(connection.tls, true);
+      assert.equal(connection.authenticated, true);
+      assert.equal(connection.verbs.includes("STARTTLS"), !implicitTls);
+      if (!implicitTls) {
+        assert.ok(connection.verbs.indexOf("STARTTLS") < connection.verbs.indexOf("AUTH"));
+      }
+    }
+    assert.equal(fixture.connections[1].messages.length, 1);
+    assert.match(fixture.connections[1].messages[0], /SMTP fixture message/);
+  });
+}
+
+test("real SMTP rejects incorrect credentials over TLS", { timeout: 10000 }, async (t) => {
+  const { account, fixture } = await start(t);
   account.credentials.password = "incorrect-placeholder-password";
 
-  assert.equal(await verifySmtpAccount({ account, timeoutMs: 2000 }), "auth failed");
-  assert.equal(commands.includes("AUTH"), true);
-  assertNoMessageSent(commands);
+  assert.equal(await verify(account), "auth failed");
+  await assert.rejects(send(account), { code: "EAUTH" });
+  assert.equal(fixture.connections.length, 2);
+  for (const connection of fixture.connections) {
+    assert.equal(connection.tls, true);
+    assert.equal(connection.authAttempts, 1);
+    assertNoMessage(connection);
+  }
 });
 
-test("real SMTP verification requires configured authentication when AUTH is not advertised", { timeout: 5000 }, async (t) => {
-  const { account, commands } = await startSmtpFixture(t, { advertiseAuth: false });
+test("real SMTP requires configured authentication on a TLS relay without AUTH", { timeout: 10000 }, async (t) => {
+  const { account, fixture } = await start(t, { mode: "noauth" });
 
-  assert.equal(await verifySmtpAccount({ account, timeoutMs: 2000 }), "auth failed");
-  assert.equal(commands.includes("AUTH"), true);
-  assertNoMessageSent(commands);
+  assert.equal(await verify(account), "auth failed");
+  await assert.rejects(send(account), { code: "EAUTH" });
+  assert.equal(fixture.connections.length, 2);
+  for (const connection of fixture.connections) {
+    assert.equal(connection.tls, true);
+    assert.equal(connection.authAttempts, 1);
+    assertNoMessage(connection);
+  }
 });
 
-test("real SMTP verification allows a relay without configured credentials", { timeout: 5000 }, async (t) => {
-  const { account, commands } = await startSmtpFixture(t, { advertiseAuth: false });
+test("real SMTP allows an anonymous relay when its account permits plaintext", { timeout: 10000 }, async (t) => {
+  const { account, fixture } = await start(t, { mode: "noauth", certificate: null });
   delete account.credentials;
 
-  assert.equal(await verifySmtpAccount({ account, timeoutMs: 2000 }), "connected");
-  assert.equal(commands.includes("AUTH"), false);
-  assertNoMessageSent(commands);
+  assert.equal(await verify(account), "connected");
+  assertNoMessage(fixture.connections[0]);
+  assert.deepEqual((await send(account)).accepted, ["recipient@example.invalid"]);
+  assert.equal(fixture.connections.length, 2);
+  for (const connection of fixture.connections) {
+    assert.equal(connection.authAttempts, 0);
+    assert.equal(connection.tls, false);
+  }
 });
 
-test("real SMTP verification maps implicit TLS against a plaintext server to TLS error", { timeout: 5000 }, async (t) => {
-  const { account, commands } = await startSmtpFixture(t);
+for (const authenticated of [true, false]) {
+  const label = authenticated ? "configured credentials" : "explicit requireTLS on an anonymous relay";
+  test(`real SMTP requires STARTTLS for ${label}`, { timeout: 10000 }, async (t) => {
+    const { account, fixture } = await start(t, { certificate: null });
+    if (!authenticated) {
+      delete account.credentials;
+      account.requireTLS = true;
+    }
+
+    assert.equal(await verify(account), "TLS error");
+    await assert.rejects(send(account), { code: "ETLS" });
+    assert.equal(fixture.connections.length, 2);
+    for (const connection of fixture.connections) {
+      assert.equal(connection.authAttempts, 0);
+      assertNoMessage(connection);
+    }
+  });
+}
+
+test("real SMTP rejects an untrusted STARTTLS certificate before AUTH and MAIL", { timeout: 10000 }, async (t) => {
+  const { account, fixture } = await start(t);
+
+  assert.equal(await verify(account, nodemailer.createTransport), "TLS error");
+  await assert.rejects(send(account, nodemailer.createTransport));
+  assert.equal(fixture.connections.length, 2);
+  for (const connection of fixture.connections) {
+    assert.ok(connection.verbs.includes("STARTTLS"));
+    assert.equal(connection.authAttempts, 0);
+    assertNoMessage(connection);
+  }
+});
+
+test("real SMTP verification maps implicit TLS against a plaintext server to TLS error", { timeout: 10000 }, async (t) => {
+  const { account, fixture } = await start(t, { certificate: null });
   account.secure = true;
 
-  assert.equal(await verifySmtpAccount({ account, timeoutMs: 2000 }), "TLS error");
-  assert.equal(commands.includes("AUTH"), false);
-  assertNoMessageSent(commands);
+  assert.equal(await verify(account), "TLS error");
+  assert.equal(fixture.connections.length, 1);
+  assert.equal(fixture.connections[0].authAttempts, 0);
+  assertNoMessage(fixture.connections[0]);
 });

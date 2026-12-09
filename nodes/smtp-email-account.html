@@ -1,5 +1,7 @@
 <script type="text/javascript">
 (function() {
+  const tlsOptions = ["secure", "requireTLS", "rejectUnauthorized"];
+
   RED.nodes.registerType("smtp-email account", {
     category: "config",
     defaults: {
@@ -7,12 +9,32 @@
       host: { value: "", required: true },
       port: { value: 587, required: true, validate: RED.validators.number() },
       secure: { value: false },
+      requireTLS: { value: false },
       rejectUnauthorized: { value: true },
       from: { value: "" }
     },
     credentials: {
       username: { type: "text" },
       password: { type: "password" }
+    },
+    oneditprepare: function() {
+      for (const option of tlsOptions) {
+        const input = document.getElementById("smtp-email-account-" + option);
+        const saved = this[option];
+        const value = saved == null || saved === "" ? this._def.defaults[option].value : saved;
+        input.checked = value === true || value === "true" || value === 1;
+        input.indeterminate = !input.checked && value !== false && value !== "false" && value !== 0;
+      }
+    },
+    oneditsave: function() {
+      // These controls use their own IDs so opening and saving cannot replace
+      // an unrecognized imported value until the user actually chooses a state.
+      for (const option of tlsOptions) {
+        const input = document.getElementById("smtp-email-account-" + option);
+        if (!input.indeterminate) {
+          this[option] = input.checked;
+        }
+      }
     },
     label: function() {
       return this.name || this.host || "smtp email account";
@@ -35,13 +57,18 @@
     <input type="number" id="node-config-input-port" min="1" max="65535">
   </div>
   <div class="form-row">
-    <label for="node-config-input-secure"><i class="fa fa-lock"></i> TLS</label>
-    <input type="checkbox" id="node-config-input-secure" style="display:inline-block; width:auto; vertical-align:top;">
+    <label for="smtp-email-account-secure"><i class="fa fa-lock"></i> TLS</label>
+    <input type="checkbox" id="smtp-email-account-secure" style="display:inline-block; width:auto; vertical-align:top;">
     <span>Use TLS from connection start</span>
   </div>
   <div class="form-row">
-    <label for="node-config-input-rejectUnauthorized"><i class="fa fa-certificate"></i> Certs</label>
-    <input type="checkbox" id="node-config-input-rejectUnauthorized" style="display:inline-block; width:auto; vertical-align:top;">
+    <label for="smtp-email-account-requireTLS"><i class="fa fa-lock"></i> STARTTLS</label>
+    <input type="checkbox" id="smtp-email-account-requireTLS" style="display:inline-block; width:auto; vertical-align:top;">
+    <span>Require STARTTLS even without login credentials</span>
+  </div>
+  <div class="form-row">
+    <label for="smtp-email-account-rejectUnauthorized"><i class="fa fa-certificate"></i> Certs</label>
+    <input type="checkbox" id="smtp-email-account-rejectUnauthorized" style="display:inline-block; width:auto; vertical-align:top;">
     <span>Reject unauthorized certificates</span>
   </div>
   <div class="form-row">
@@ -61,4 +88,6 @@
 <script type="text/html" data-help-name="smtp-email account">
   <p>Shared SMTP account configuration for <code>smtp email send</code> nodes.</p>
   <p>Stores host, port, TLS settings, certificate validation, a default sender address and SMTP login credentials.</p>
+  <p>Set both username and password to require authentication. The connection check and every send then use TLS from connection start when selected, or require a STARTTLS upgrade before login. This also applies to previously saved accounts.</p>
+  <p>Leave both login fields empty for an anonymous relay. With TLS from connection start off, the node upgrades when the relay offers STARTTLS. Enable <b>Require STARTTLS even without login credentials</b> to fail if the relay cannot upgrade. Certificate validation applies to both TLS modes.</p>
 </script>

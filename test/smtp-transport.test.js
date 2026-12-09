@@ -25,6 +25,8 @@ test("buildTransportOptions maps SMTP account settings to nodemailer options", (
     host: "smtp.example.invalid",
     port: 465,
     secure: true,
+    requireTLS: false,
+    forceAuth: true,
     tls: {
       rejectUnauthorized: false,
     },
@@ -42,8 +44,46 @@ test("buildTransportOptions omits auth when account credentials are absent", () 
   });
 
   assert.equal(options.auth, undefined);
+  assert.equal(options.forceAuth, false);
+  assert.equal(options.requireTLS, false);
   assert.equal(options.secure, false);
   assert.equal(options.tls.rejectUnauthorized, true);
+});
+
+test("send transports require encryption and authentication for stored credentials", () => {
+  const credentials = { username: "test-user", password: "test-password" };
+  for (const secure of [false, "false", undefined, true, "true"]) {
+    const account = { host: "smtp.example.invalid", port: 587, credentials, secure };
+    const options = createSmtpTransport({ account, transportFactory: (value) => value });
+    const implicitTLS = secure === true || secure === "true";
+    assert.equal(options.secure, implicitTLS);
+    assert.equal(options.requireTLS, !implicitTLS);
+    assert.equal(options.forceAuth, true);
+    assert.deepEqual(options.auth, { user: credentials.username, pass: credentials.password });
+  }
+});
+
+test("anonymous relays can require STARTTLS and malformed TLS settings fail before connecting", () => {
+  const account = { host: "smtp.example.invalid", port: 587, credentials: { username: "", password: "" } };
+  for (const [value, expected] of [[true, true], ["true", true], [false, false], ["false", false], [undefined, false]]) {
+    const options = buildTransportOptions({ ...account, requireTLS: value });
+    assert.equal(options.requireTLS, expected);
+    assert.equal(options.forceAuth, false);
+    assert.equal(options.auth, undefined);
+  }
+  for (const key of ["secure", "requireTLS", "rejectUnauthorized"]) {
+    assert.throws(() => buildTransportOptions({ ...account, [key]: "invalid" }), /TLS settings must be boolean/);
+  }
+});
+
+test("send transports reject incomplete and invalid credentials before creating a transport", () => {
+  for (const credentials of [{ username: "test-user" }, { password: "test-password" },
+    { username: "test-user", password: "" }, { username: 1, password: "test-password" }]) {
+    assert.throws(() => createSmtpTransport({
+      account: { host: "smtp.example.invalid", port: 587, credentials },
+      transportFactory() { assert.fail("unexpected transport"); },
+    }), /requires both a username and a password/);
+  }
 });
 
 test("buildTransportOptions rejects missing or invalid account settings", () => {
@@ -81,6 +121,8 @@ test("createSmtpTransport uses the injected transport factory", () => {
     host: "smtp.example.invalid",
     port: 587,
     secure: false,
+    requireTLS: false,
+    forceAuth: false,
     tls: {
       rejectUnauthorized: true,
     },

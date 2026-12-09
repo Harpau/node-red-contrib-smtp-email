@@ -392,9 +392,9 @@ npm-Registry. Ein npm-Skript dafuer gibt es bewusst nicht (Entscheidung vom
 7. Dezember 2026): `package.json` wird mit dem Paket ausgeliefert, ein Eintrag
 wuerde das Tarball aendern. Der Aufruf erfolgt direkt mit `node`.
 
-Es fuehrt die 13 Szenarien der Liste oben aus, zwei Regressionsfaelle aus der
-Vorbereitung von 1.0.3 und vier Szenarien zur Attachment-Pruefung von 2.0.0,
-zusammen 166 Einzelpruefungen:
+Das Kommando im Tag `v2.0.0` fuehrte die 13 Szenarien der Liste oben aus,
+zwei Regressionsfaelle aus der Vorbereitung von 1.0.3 und vier Szenarien zur
+Attachment-Pruefung, zusammen 166 Einzelpruefungen:
 
 14. Adresse mit Leerraum vor einem Domain-Punkt (GHSA-3q53-mvfw-q9v8): der
     Envelope-Empfaenger traegt die vollstaendige Domain.
@@ -413,6 +413,11 @@ zusammen 166 Einzelpruefungen:
 19. Fehlerhafter Eintrag neben einem gueltigen: nichts wird gesendet. Nach
     Rueckkehr zum Node ohne Freigabe sind Dateipfade wieder gesperrt und ein
     normaler Versand gelingt.
+
+Im Arbeitsstand nach 2.0.0 pruefen die Szenarien 1 und 7 die Anmeldung nach
+STARTTLS. Szenario 9 testet auch den Versand an ein Relay ohne AUTH mit
+konfiguriertem Login (Ausgang 2), Szenario 10 denselben Versand ohne Login
+(Ausgang 1). Das kurzlebige Testzertifikat wird lokal mit `openssl` erzeugt.
 
 Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
 `127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am
@@ -437,9 +442,8 @@ Kommando erstmals fuer 2.0.0, siehe
 Grenzen: Das Kommando prueft nur die Node.js-Version, mit der es gestartet
 wird, und wurde nur unter macOS ausgefuehrt. Node-RED 4.0.0 startete unter
 Node.js 26.12.1 auch ohne dieses Paket nicht (`util.log is not a function`);
-die deklarierte Mindestversion ist damit lokal nicht geprueft. Die Fixtures
-bieten weiterhin kein STARTTLS. Die Sichtpruefung des Editors im Browser bleibt
-ein manueller Schritt mit `--serve`.
+die deklarierte Mindestversion ist damit lokal nicht geprueft. Die
+Sichtpruefung des Editors im Browser bleibt ein manueller Schritt mit `--serve`.
 
 ## Orientierung im Repository
 

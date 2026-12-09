@@ -322,3 +322,40 @@ test("smtp account editor keeps credentials out of defaults", () => {
   assert.doesNotMatch(defaultsMatch.groups.defaults, /\busername\b/);
   assert.doesNotMatch(defaultsMatch.groups.defaults, /\bpassword\b/);
 });
+
+test("editing imported SMTP TLS settings preserves the account transport policy", () => {
+  const { buildTransportOptions } = require("../lib/smtp-transport");
+  const type = "smtp-email account";
+  const html = readProjectFile(getHtmlPathForRuntimePath(getRegistryNodes()[type]));
+  const inputs = new Map(Array.from(html.matchAll(/<input type="checkbox" id="([^"]+)"/g),
+    (match) => [match[1], { checked: false, indeterminate: false }]));
+  let editor;
+  vm.runInNewContext(getEditorRegistrationSource(html, type), {
+    RED: { nodes: { registerType(name, definition) { editor = definition; } }, validators: { number() {} } },
+    document: { getElementById(id) { return inputs.get(id); } },
+  });
+  const account = { _def: editor, host: "smtp.example.invalid", port: 587 };
+  for (const saved of [{}, { secure: "false", requireTLS: "false", rejectUnauthorized: "true" },
+    { secure: "true", requireTLS: true, rejectUnauthorized: "false" },
+    { secure: 0, requireTLS: "true", rejectUnauthorized: 1 }]) {
+    const node = { ...account, ...saved };
+    const expected = buildTransportOptions(node);
+    editor.oneditprepare.call(node);
+    assert.deepEqual(node, { ...account, ...saved });
+    editor.oneditsave.call(node);
+    assert.deepEqual(buildTransportOptions(node), expected);
+    for (const key of ["secure", "requireTLS", "rejectUnauthorized"]) {
+      assert.equal(typeof node[key], "boolean");
+    }
+  }
+  const node = { ...account, requireTLS: "invalid" };
+  const input = inputs.get("smtp-email-account-requireTLS");
+  editor.oneditprepare.call(node);
+  assert.equal(input.indeterminate, true);
+  editor.oneditsave.call(node);
+  assert.throws(() => buildTransportOptions(node), /TLS settings must be boolean/);
+  input.indeterminate = false;
+  input.checked = true;
+  editor.oneditsave.call(node);
+  assert.equal(buildTransportOptions(node).requireTLS, true);
+});
