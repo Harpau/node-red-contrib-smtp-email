@@ -7,16 +7,80 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Unveroeffentlichter Arbeitsstand nach 2.0.0
+## Vorbereitung 3.0.0 (nicht veroeffentlicht)
 
-Im Beispiel-Flow startet ein manueller Inject den Abruf einschliesslich
-Anhaengen. Nur der Ack nach SMTP-Annahme veranlasst die Loeschung. Der
-Send-Editor erhaelt beim Speichern importierter Flows die Attachment-Freigaben.
-Startpruefung und Versand verlangen fuer Konten mit Login eine verschluesselte
-Verbindung sowie eine erfolgreiche Anmeldung. Die Regel gilt auch fuer
-bestehende Konten. Hinweise zum Umstieg stehen in der README.
+Stand **9. Dezember 2026**: Version 3.0.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 2.0.0. Dieser Abschnitt haelt die
+Pruefergebnisse der Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn
+der bestaetigte Release-Stand im naechsten Abschnitt.
 
-Lokale Abnahme am 7. Dezember 2026 unter Node.js 26.12.1:
+3.0.0 bringt vier Aenderungen:
+
+- Startpruefung und Versand verlangen fuer Konten mit Login eine
+  verschluesselte Verbindung sowie eine erfolgreiche Anmeldung. Die Regel gilt
+  auch fuer bestehende Konten; deshalb der Major-Sprung. Hinweise zum Umstieg
+  stehen in der README.
+- Der Send-Editor erhaelt beim Speichern importierter Flows die
+  Attachment-Freigaben, der Account-Editor die TLS-Einstellungen.
+- Im Beispiel-Flow startet ein manueller Inject den Abruf einschliesslich
+  Anhaengen. Nur der Ack nach SMTP-Annahme veranlasst die Loeschung.
+- Nodemailer `^10.6.5` statt `^10.6.4` wegen GHSA-qmf5-h269-h7pm; siehe
+  [Warum es die Patchreleases gibt](#warum-es-die-patchreleases-gibt).
+
+Die ersten drei kamen am 9. Dezember 2026 ueber den
+[Pull Request 12](https://github.com/Harpau/node-red-contrib-smtp-email/pull/12)
+per Fast-Forward auf `main` (`afdfaa5`, `2c3deac`, `4d1758c`, dazu `36abf65`
+fuer dieses Dokument). Die CI war dort und nach dem Push auf `main` unter
+Node.js 22, 24 und 26 gruen. Das Nodemailer-Update mit seinem Regressionstest,
+Version und Changelog gehoeren zur Vorbereitung selbst.
+
+Am 9. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS:
+
+- `npm install`, `npm test`: **121 Tests** mit Nodemailer 10.6.5 im regulaeren
+  Lauf mit echten Loopback-Ports, darunter 16 mit echtem Nodemailer gegen
+  lokale Testserver. Neu ist ein Test, der die URL eines Attachments auf einen
+  zweiten Loopback-Port weiterleiten laesst und prueft, dass der Header aus
+  `httpHeaders` dort nicht ankommt. Mit Nodemailer 10.6.4 schlug genau dieser
+  Test fehl.
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
+  Ergebnis. Beides sind zeitabhaengige Ergebnisse. Die Advisories im
+  Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.5.
+- `npm run pack:check`: **12 Paketdateien**, dieselben wie bei 2.0.0;
+  `git diff --check` ohne Befund.
+- Kandidat `compeso-node-red-contrib-smtp-email-3.0.0.tgz` aus `npm pack`:
+  19.498 Bytes, `shasum` `e567b75b41b83dcc2e16af9f0e6c1f613a688f05`. Die
+  Pruefsumme gilt nur, solange keine Paketdatei geaendert wird; schon ein
+  anderes Datum im Changelog ergibt ein anderes Tarball.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
+  mit **Nodemailer 10.6.5**. Das Kommando packte dabei das Tarball mit der
+  `shasum` des Kandidaten.
+- Verhalten von 2.0.0 zum Vergleich, mit Transport und Testservern aus dem Tag
+  `v2.0.0`: Ein Konto mit Zugangsdaten meldete sich an einem Server ohne
+  STARTTLS im Klartext an und sendete. An einem Relay ohne AUTH meldete die
+  Pruefung `auth failed`, der Versand ging trotzdem ohne Anmeldung hinaus. Mit
+  nur einem Benutzernamen meldete die Pruefung `invalid account`, der Versand
+  ging ebenfalls hinaus. Das sind die drei Faelle, die 3.0.0 abweist.
+- Kontrolllauf `--control` mit Paket 1.0.2 und Nodemailer 10.2.1 unter
+  Node-RED 5.0.10: Alle fuenf Fehler traten auf (5 Kontrollen, 9
+  Einzelpruefungen). Die Szenarien 14 bis 17 koennen also weiterhin
+  fehlschlagen, auch mit den um STARTTLS erweiterten Testservern.
+- Editor unter Node-RED 5.0.10 im Browser, gestartet mit `--serve`:
+  registrierte Paketversion 3.0.0, Palette, Node-Hilfe und der Beispiel-Flow
+  im Import-Dialog unter **Beispiele**. Der Account-Dialog zeigt die drei
+  TLS-Schalter; bei einem Konto ohne gespeichertes `requireTLS` ist STARTTLS
+  aus. Die Credentials-Abfrage des Editors lieferte nur `username` und
+  `has_password`. Ein importierter Send-Node mit den Textwerten `"false"` und
+  `"true"` zeigte Files aus und URLs an und speicherte danach `false` und
+  `true`. Ein importiertes Konto mit `requireTLS: "yes"` zeigte den Schalter
+  unbestimmt und behielt den Wert beim Speichern. Dabei wurde nichts deployt.
+
+Alle Testdienste wurden beendet, die temporaeren Verzeichnisse entfernt.
+
+Aus der Abnahme des Arbeitsstands am 7. Dezember 2026, mit Nodemailer 10.6.4
+und seither nicht wiederholt:
 
 - Der importierte Beispiel-Flow lief mit den IMAP-Nodes 1.1.1 unter Node-RED
   4.1.18, 5.0.7 und 5.0.10. In allen drei Runtimes kamen die 13 Binaerbytes
@@ -29,18 +93,28 @@ Lokale Abnahme am 7. Dezember 2026 unter Node.js 26.12.1:
   Lade- und Speichervorgang des Node-RED-Editors 5.0.10. Die 21 Pruefungen
   umfassten importierte Stringwerte, fehlende Einstellungen und das
   absichtliche Aendern einer Checkbox.
-- `npm test`: **120 Tests** bestanden im regulaeren Lauf mit echten
-  Loopback-Ports, darunter 15 Netzwerkintegrationstests mit echtem Nodemailer
-  gegen lokale Testserver. Eine fruehere Ausfuehrungsumgebung hatte das
-  Oeffnen dieser Ports blockiert (`EPERM`); dort bestanden 105 Tests und erst
-  ein Zusatzlauf mit prozessinternen Duplex-Streams anstelle von TCP-Ports
-  alle 120.
-- `npm install`, `npm run pack:check` (12 Paketdateien) und `git diff --check`
-  bestanden.
-- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
-  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
-  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
-  mit Nodemailer 10.6.4 und TCP-Testservern auf `127.0.0.1`.
+
+Am selben Tag bestanden mit Nodemailer 10.6.4 auch `npm test` (120 Tests im
+regulaeren Lauf mit echten Loopback-Ports) und der Praxistest (19 Szenarien,
+170 Einzelpruefungen, Node-RED 5.0.10 und 4.1.18). Die Laeufe vom 9. Dezember
+ersetzen sie. Eine fruehere Ausfuehrungsumgebung hatte das Oeffnen der
+Loopback-Ports blockiert (`EPERM`); dort bestanden 105 Tests und erst ein
+Zusatzlauf mit prozessinternen Duplex-Streams anstelle von TCP-Ports alle 120.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt erst die CI des Pull Requests ab, mit `npm test`, `npm audit` und
+`pack:check`, nicht mit dem Praxistest. Geprueft wurden Node-RED 5.0.10 und
+4.1.18, nicht die deklarierte Mindestversion 4.0.0. Den Fall aus
+GHSA-qmf5-h269-h7pm deckt der neue Test in `npm test` ab, kein Szenario des
+Praxistests. Der Beispiel-Flow mit den IMAP-Nodes lief nicht erneut; seine
+Datei ist seit dem 7. Dezember unveraendert. Die Editor-Pruefung im Browser
+war ein manueller Schritt. Ein Server, der STARTTLS anbietet und dessen
+Zertifikat nicht gueltig ist, wurde nur in `npm test` geprueft.
+
+Offen: Commit und Merge der Vorbereitung, danach Tag `v3.0.0`, GitHub-Release,
+npm-Publish und Katalogaktualisierung, jeweils erst nach ausdruecklicher
+Freigabe. Wird das Datum im Changelog angepasst, aendert sich die Pruefsumme
+des Kandidaten; der Praxistest ist dann zu wiederholen.
 
 ## Bestaetigte Veroeffentlichung
 
@@ -227,6 +301,28 @@ Daten konnte damit jede fuer Node-RED lesbare Datei oder die Antwort einer nur
 intern erreichbaren URL versenden. Die Entscheidung dazu steht im naechsten
 Abschnitt.
 
+Version 3.0.0 (am 9. Dezember 2026 vorbereitet, siehe
+[Vorbereitung 3.0.0](#vorbereitung-300-nicht-veroeffentlicht)) aendert erneut
+eigenes Verhalten: Konten mit Zugangsdaten senden nur noch verschluesselt und
+nach erfolgreicher Anmeldung. Bis 2.0.0 verlangte nur die Startpruefung die
+Anmeldung. Der Versand meldete sich im Klartext an, wenn der Server kein
+STARTTLS anbot, und ging ohne Anmeldung hinaus, wenn der Server kein AUTH
+anbot. Wer das STARTTLS-Angebot auf dem Netzwerkweg entfernen konnte, konnte
+so die Zugangsdaten mitlesen.
+
+Dazu hebt 3.0.0 den Nodemailer-Bereich auf `^10.6.5` und das Lockfile auf
+10.6.5, wegen GHSA-qmf5-h269-h7pm (9. Dezember 2026, mittlere Schwere, behoben
+ab 10.6.5). Bei freigegebenem URL-Zugriff gingen die `httpHeaders` eines
+Attachments mit, wenn die URL auf einen anderen Host weiterleitete, ausser
+`Authorization`, `Cookie` und `Proxy-Authorization`. Ein Schluessel in einem
+eigenen Header wie `x-api-key` erreichte damit das Weiterleitungsziel. Mit
+dem Send-Node nachgestellt: Mit Nodemailer 10.6.4 kam der eigene Header beim
+Ziel der Weiterleitung an, mit 10.6.5 nicht mehr. Das Advisory erschien am
+9. Dezember 2026 um 04:01 UTC im Nodemailer-Repository, wenige Stunden vor der
+Vorbereitung. `npm audit` meldete fuer das Lockfile 10.6.4 nichts, und ein
+Dependabot-Pull-Request lag nicht vor. Gefunden haben es die Abfragen aus
+[RELEASING.md](RELEASING.md), Abschnitt 2; das bestaetigt die Lehre aus 1.0.3.
+
 ## Bewusst festgelegtes Verhalten
 
 Die vollstaendige Benutzerdokumentation steht in [README.md](../README.md).
@@ -269,6 +365,22 @@ Bei weiteren Aenderungen besonders erhalten:
   nicht aufheben. Inline-`content` und `data:`-URIs brauchen keine Freigabe.
   Entscheidung vom 7. Dezember 2026: sicherer Standard fuer alle Nodes statt
   Bestandsschutz fuer bereits gespeicherte, dafuer ein Major-Sprung.
+- Ein Konto mit Benutzername und Passwort prueft und sendet nur ueber eine
+  verschluesselte Verbindung und nur nach erfolgreicher Anmeldung: TLS ab
+  Verbindungsbeginn (`secure`) oder ein gelungenes STARTTLS vor dem Login.
+  `lib/smtp-transport.js` baut dafuer dieselben Optionen fuer Startpruefung
+  und Versand (`requireTLS`, `forceAuth`). Nur eines der beiden Felder oder
+  ein TLS-Wert, der kein Boolean ist, macht das Konto ungueltig; es wird dann
+  keine Verbindung aufgebaut. Ohne Zugangsdaten bleibt ein Relay ohne
+  Anmeldung erlaubt und wird verschluesselt, wenn es STARTTLS anbietet; die
+  Kontooption `requireTLS` macht das Upgrade dort zur Pflicht. Die Regel gilt
+  mit 3.0.0 auch fuer zuvor gespeicherte Konten: wie bei 2.0.0 sicherer
+  Standard statt Bestandsschutz, dafuer ein Major-Sprung.
+- Die Editoren lesen gespeicherte Schalter wie die Laufzeit. Die
+  Attachment-Freigaben gelten nur bei `true` oder `"true"` als gesetzt, und
+  der Account-Dialog behaelt einen nicht erkannten TLS-Wert, bis der Anwender
+  einen Zustand waehlt. Oeffnen und Speichern eines importierten Flows setzt
+  damit keine Freigabe.
 
 ## Nachgewiesene Tests fuer 2.0.0
 
@@ -449,10 +561,13 @@ Attachment-Pruefung, zusammen 166 Einzelpruefungen:
     Rueckkehr zum Node ohne Freigabe sind Dateipfade wieder gesperrt und ein
     normaler Versand gelingt.
 
-Im Arbeitsstand nach 2.0.0 pruefen die Szenarien 1 und 7 die Anmeldung nach
-STARTTLS. Szenario 9 testet auch den Versand an ein Relay ohne AUTH mit
+Seit der Vorbereitung von 3.0.0 pruefen die Szenarien 1 und 7 die Anmeldung
+nach STARTTLS. Szenario 9 testet auch den Versand an ein Relay ohne AUTH mit
 konfiguriertem Login (Ausgang 2), Szenario 10 denselben Versand ohne Login
-(Ausgang 1). Das kurzlebige Testzertifikat wird lokal mit `openssl` erzeugt.
+(Ausgang 1); zusammen sind es 170 Einzelpruefungen. Das kurzlebige
+Testzertifikat wird lokal mit `openssl` erzeugt. Node-RED vertraut ihm im
+Testlauf ueber `NODE_EXTRA_CA_CERTS`; die Zertifikatspruefung der Konten
+bleibt dabei eingeschaltet.
 
 Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
 `127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am
@@ -489,7 +604,7 @@ Sichtpruefung des Editors im Browser bleibt ein manueller Schritt mit `--serve`.
 | `lib/mail-options.js` | Feldbasierte Send-Planung und Validierung |
 | `lib/attachments.js` | Typpruefung der Attachment-Eintraege, Sperre fuer Datei- und URL-Zugriff |
 | `lib/smtp-transport.js` | Transport, Verbindungspruefung, Timeouts und sichere Fehler |
-| `test/` | Mit `npm test` reproduzierbare Tests; der Integrationstest erzeugt vorab einen TLS Secure Context |
+| `test/` | Mit `npm test` reproduzierbare Tests; die SMTP-Integrationstests erzeugen vorab einen TLS Secure Context und mit `openssl` ein Testzertifikat |
 | `scripts/practice-test/` | Node-RED-Praxistest als Kommando (`run.js`), siehe [Praxistest-Kommando](#praxistest-kommando); nicht im npm-Paket, nicht Teil von `npm test` |
 | `examples/` | Importierbarer IMAP-Weiterleitungsflow mit Platzhaltern |
 | `.github/` | CI-Workflow und Dependabot-Konfiguration; nicht im npm-Paket |

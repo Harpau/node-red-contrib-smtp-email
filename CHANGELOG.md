@@ -1,15 +1,61 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 (2026-12-09)
+
+### Breaking
+
+- An account with a username and password sends only over an encrypted
+  connection and after a successful login. Without **TLS from connection
+  start** (`secure`) the server must offer STARTTLS, and the upgrade must
+  succeed before the login. Until now a send logged in over plaintext when
+  the server offered no STARTTLS, and went out without login when the server
+  offered no AUTH. Such a send now fails on output 2, and the connection
+  check shows `TLS error` or `auth failed`. This applies to accounts saved by
+  earlier versions; see "Upgrading an existing account" in the README.
+- An account needs both a username and a password, or neither. With only one
+  of them a send fails on output 2 before the node connects. Until now only
+  the connection check reported `invalid account`, and the send went out
+  without login. For an anonymous relay, clear both fields.
+- A TLS setting of an account that is not a boolean, for example a text other
+  than `true` or `false` in an imported flow, makes the account invalid
+  instead of counting as enabled.
+
+### Security
+
+- An account with login values logged in without encryption when the server
+  did not offer STARTTLS, so anyone able to remove that offer on the network
+  path could read the login. The rules above close this for the connection
+  check and for every send.
+- Update Nodemailer from `^10.6.4` to `^10.6.5` (GHSA-qmf5-h269-h7pm). On a
+  send node that allows **URLs**, the `httpHeaders` of an attachment went
+  along when the URL redirected to another host, except `Authorization`,
+  `Cookie` and `Proxy-Authorization`. A key in a custom header such as
+  `x-api-key` therefore reached the redirect target. With Nodemailer 10.6.5
+  the headers stay with the origin they were set for.
+
+### Added
+
+- **Require STARTTLS** (`requireTLS`) on the account makes the upgrade
+  mandatory for a relay without login. Without it, the node upgrades such a
+  connection when the relay offers STARTTLS.
+
+### Fixed
+
+- Opening and saving a send node could enable file or URL access. When an
+  imported flow stored `allowFileAccess` or `allowUrlAccess` as text, the
+  editor showed the switch ticked, also for `"false"`, and saving stored it
+  as enabled. The editor now reads these values the way the runtime does:
+  enabled only for `true` or `"true"`.
+- The account editor shows TLS settings stored as text the way the runtime
+  reads them, and keeps a value it does not recognize until a state is
+  chosen.
+
+### Changed
 
 - The IMAP forwarding example fetches on manual request, includes attachment
   content, and leaves deletion to the acknowledgement after SMTP acceptance.
-- Opening and saving a send node in the editor preserves disabled file and URL
-  access, including when an imported flow stored the switches as text.
-- **Breaking for authenticated plaintext accounts:** Both the startup check
-  and every send require a complete username/password pair and successful
-  authentication over implicit TLS or STARTTLS. This applies to existing
-  accounts. Anonymous relays can optionally require STARTTLS.
+  Its SMTP account requires STARTTLS.
+- Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain required.
 
 ## 2.0.0 (2026-12-07)
 

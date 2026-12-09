@@ -48,6 +48,8 @@ Zweck:
 - Default-Absenderadresse
 - optionale spaetere OAuth2-Erweiterung
 
+Ein Konto mit Benutzername und Passwort prueft und sendet nur ueber eine verschluesselte Verbindung und nur nach erfolgreicher Anmeldung: TLS ab Verbindungsbeginn oder ein gelungenes STARTTLS vor dem Login. Benutzername und Passwort gehoeren zusammen; nur eines von beiden macht das Konto ungueltig. Ohne Zugangsdaten bleiben Relays ohne Anmeldung erlaubt; die Kontooption `requireTLS` macht STARTTLS auch dort zur Pflicht. Die Regel gilt fuer Startpruefung und Versand und auch fuer vor 3.0.0 gespeicherte Konten.
+
 ### smtp-email send
 
 Interner Node-RED-Typ:
@@ -195,6 +197,8 @@ Bei fehlgeschlagenem Versand darf die Message nicht versehentlich an den Ack-Pfa
 - Fehlermeldungen muessen so formuliert sein, dass keine SMTP-Zugangsdaten offengelegt werden.
 - Beispiele muessen Platzhalter-Domains und Platzhalter-Adressen verwenden.
 - Die Typpruefung der Attachment-Eintraege und die Standardsperre fuer Datei- und URL-Zugriff nicht ohne neuen Auftrag lockern. Message-Daten duerfen diese Sperre nie aufheben koennen.
+- Die TLS- und Anmeldepflicht fuer Konten mit Zugangsdaten nicht ohne neuen Auftrag lockern. Startpruefung und Versand muessen dieselbe Verbindungsregel verwenden.
+- Die Editoren muessen gespeicherte Schalter so lesen wie die Laufzeit. Oeffnen und Speichern eines importierten Flows darf weder eine Attachment-Freigabe setzen noch eine TLS-Einstellung aendern.
 
 ## Testregeln
 
@@ -233,6 +237,7 @@ Tests muessen insbesondere abdecken:
 - Attachments
 - Typpruefung der Attachment-Eintraege sowie gesperrter und freigegebener Datei- und URL-Zugriff, auch mit echtem Nodemailer gegen lokale Fixtures
 - CC, BCC und Reply-To
+- TLS- und Anmeldepflicht fuer Konten mit Zugangsdaten in Startpruefung und Versand, auch mit echtem Nodemailer gegen lokale Testserver
 - keine Zugangsdaten in Fehlern oder Logs
 
 ## Abgeschlossene Entwicklung
