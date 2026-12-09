@@ -7,6 +7,41 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Unveroeffentlichter Arbeitsstand nach 2.0.0
+
+Im Beispiel-Flow startet ein manueller Inject den Abruf einschliesslich
+Anhaengen. Nur der Ack nach SMTP-Annahme veranlasst die Loeschung. Der
+Send-Editor erhaelt beim Speichern importierter Flows die Attachment-Freigaben.
+Startpruefung und Versand verlangen fuer Konten mit Login eine verschluesselte
+Verbindung sowie eine erfolgreiche Anmeldung. Die Regel gilt auch fuer
+bestehende Konten. Hinweise zum Umstieg stehen in der README.
+
+Lokale Abnahme am 7. Dezember 2026 unter Node.js 26.12.1:
+
+- Der importierte Beispiel-Flow lief mit den IMAP-Nodes 1.1.1 unter Node-RED
+  4.1.18, 5.0.7 und 5.0.10. In allen drei Runtimes kamen die 13 Binaerbytes
+  des Anhangs nach SMTP-Annahme vollstaendig an, anschliessend bestaetigte
+  der IMAP-Ack die Loeschung. Bei SMTP-Ablehnung blieb das Original erhalten.
+  Das Testpostfach nutzte einen IMAP-Adapter im Speicher. Nodemailer 10.6.4
+  kommunizierte mit dem Testserver per zertifikatsgeprueftem STARTTLS ueber
+  Speicherstreams.
+- Die Originaldialoge fuer Account und Send-Node durchliefen in jsdom den
+  Lade- und Speichervorgang des Node-RED-Editors 5.0.10. Die 21 Pruefungen
+  umfassten importierte Stringwerte, fehlende Einstellungen und das
+  absichtliche Aendern einer Checkbox.
+- `npm test`: **120 Tests** bestanden im regulaeren Lauf mit echten
+  Loopback-Ports, darunter 15 Netzwerkintegrationstests mit echtem Nodemailer
+  gegen lokale Testserver. Eine fruehere Ausfuehrungsumgebung hatte das
+  Oeffnen dieser Ports blockiert (`EPERM`); dort bestanden 105 Tests und erst
+  ein Zusatzlauf mit prozessinternen Duplex-Streams anstelle von TCP-Ports
+  alle 120.
+- `npm install`, `npm run pack:check` (12 Paketdateien) und `git diff --check`
+  bestanden.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
+  mit Nodemailer 10.6.4 und TCP-Testservern auf `127.0.0.1`.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
