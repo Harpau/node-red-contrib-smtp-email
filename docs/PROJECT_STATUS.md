@@ -1,19 +1,32 @@
 # Projektstand fuer neue Chats
 
-Zuletzt bestaetigter Release-Stand: **9. Dezember 2026**.
+Zuletzt bestaetigter Release-Stand: **14. Dezember 2026**.
 
 Dieses Dokument bewahrt Entscheidungen und Pruefergebnisse. Es ersetzt keine
 aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung 3.0.1 (nicht veroeffentlicht)
+## Bestaetigte Veroeffentlichung
 
-Stand **14. Dezember 2026**: Version 3.0.1 ist vorbereitet (`package.json`,
-`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
-npm veroeffentlicht; `latest` ist dort 3.0.0. Dieser Abschnitt haelt die
-Pruefergebnisse der Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn
-der bestaetigte Release-Stand im naechsten Abschnitt.
+| Eintrag | Bestaetigter Wert |
+| --- | --- |
+| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
+| Release | `3.0.1`, auf npm als `latest` veroeffentlicht |
+| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
+| Release-Tag | `v3.0.1`, annotiert |
+| Release-Commit | `db89c25f9a88739ebc20fc861d85550e3a908349` |
+| Produktive Abhaengigkeit | Nodemailer `^10.6.7`; Lockfile: `10.6.7` |
+| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
+| Lizenz | MIT, Copyright 2026 Harald Paulus |
+| Tarball | `compeso-node-red-contrib-smtp-email-3.0.1.tgz`, 19.934 Bytes, 12 Dateien |
+| npm `dist.shasum` (SHA1) | `dc9d89c0b8538902ec7af25c166f6c485a8c6d2c` |
+| npm `dist.integrity` | `sha512-L6mKzC0V7+ahJm01Qbb+LIpVQ5b9cYQP9ysAFgXEBkj//KmlmvGV4FzIgGkNI0GHpgBcLZwYYRcTXfy8Ce+g+g==` |
+
+- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
+- [GitHub-Release v3.0.1](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v3.0.1)
+- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
+- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
 3.0.1 bringt eine Aenderung: Nodemailer `^10.6.7` statt `^10.6.5` wegen
 GHSA-2rr7-3r8j-j22f und GHSA-7j7x-qp4q-rwj3; siehe
@@ -21,64 +34,74 @@ GHSA-2rr7-3r8j-j22f und GHSA-7j7x-qp4q-rwj3; siehe
 Laufzeitcode ist unveraendert. Die README nennt neu, dass mehrere Empfaenger
 mit Kommas zu trennen sind.
 
-Am 14. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS,
-im Arbeitsbaum vor dem Commit:
+Der Release lief am 14. Dezember 2026 ueber den
+[Pull Request 16](https://github.com/Harpau/node-red-contrib-smtp-email/pull/16):
+`cc7aaf8` bringt das Nodemailer-Update mit seinen Regressionstests und dem
+Absatz in der README, `db89c25` (`chore: release 3.0.1`) Version, Changelog
+und Dokumentation. Die CI war im Pull Request und nach dem Fast-Forward von
+`main` unter Node.js 22, 24 und 26 gruen. Durch den Fast-Forward sind
+Release-Commit, Ziel des Tags und Registry-`gitHead` derselbe Commit. Die
+Testnachweise stehen unter
+[Nachgewiesene Tests fuer 3.0.1](#nachgewiesene-tests-fuer-301).
 
-- `npm install`, `npm test`: **123 Tests** mit Nodemailer 10.6.7 im regulaeren
-  Lauf mit echten Loopback-Ports, darunter 18 mit echtem Nodemailer gegen
-  lokale Testserver. Neu sind zwei Tests in
-  `test/recipient-address-integration.test.js`. Sie lesen den Empfaenger aus
-  der Message und pruefen am lokalen Relay die Adressen aus `RCPT TO`. Mit
-  Nodemailer 10.6.5 schlugen genau diese beiden fehl; die uebrigen 121
-  bestanden mit beiden Versionen.
-- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
-  Ergebnis. Beides sind zeitabhaengige Ergebnisse. Die Advisories im
-  Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.7.
-- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
-  wie bei 3.0.0; `git diff --check` ohne Befund. Tarball
-  `compeso-node-red-contrib-smtp-email-3.0.1.tgz`, 19.934 Bytes, `shasum`
-  `dc9d89c0b8538902ec7af25c166f6c485a8c6d2c`, `integrity`
-  `sha512-L6mKzC0V7+ahJm01Qbb+LIpVQ5b9cYQP9ysAFgXEBkj//KmlmvGV4FzIgGkNI0GHpgBcLZwYYRcTXfy8Ce+g+g==`.
-  Das Changelog nennt als Datum den 14. Dezember 2026 und gehoert zum
-  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
-- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
-  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
-  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
-  mit **Nodemailer 10.6.7**. Das Kommando packte dabei das Tarball mit
-  derselben `shasum`. Alle Testdienste wurden beendet, die temporaeren
-  Verzeichnisse entfernt.
+Der Tag wurde am 14. Dezember 2026 um 09:33 UTC gepusht, das Paket um 09:41 UTC
+auf npm veroeffentlicht und der GitHub-Release erst nach bestaetigtem
+npm-Erfolg um 09:42 UTC aus dem Entwurf freigeschaltet. Veroeffentlicht wurde
+aus einem frischen Klon des Tags, dessen `npm pack --dry-run` vorab die
+`shasum` des getesteten Artefakts ergab; siehe [RELEASING.md](RELEASING.md),
+Abschnitt 4. Vor dem Publish antwortete `npm whoami` mit `E401`; der Anwender
+meldete sich mit `npm login` neu an. Der Publish gelang danach im ersten
+Versuch, und die Registry nannte die Version rund 20 Sekunden nach dem
+Veroeffentlichungszeitpunkt. Das von npm abgerufene Tarball war bytegleich mit
+dem getesteten Artefakt.
 
-Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung. Die CI
-lief fuer diesen Stand noch nicht; sie laeuft erst mit einem Push oder Pull
-Request. Verglichen wurde mit Nodemailer 10.6.5, nicht mit 10.6.6. Die beiden
-neuen Faelle deckt `npm test` ab, kein Szenario des Praxistests; `cc` und
-`bcc` wurden nur mit Nodemailers Stream-Transport verglichen, nicht ueber den
-Send-Node. Der Kontrolllauf `--control` und die Editor-Pruefung im Browser
-wurden nicht wiederholt: Praxistest-Kommando und Editor-Dateien sind
-gegenueber 3.0.0 unveraendert.
+Den Katalog-Refresh loeste am 14. Dezember 2026 gegen 10:00 UTC **check for
+update** auf der Paketseite aus, nach Freigabe des Anwenders und dessen
+Anmeldung auf der Seite. Die Seite zeigte davor 3.0.0, antwortete mit
+"Updated @compeso/node-red-contrib-smtp-email (3.0.1)" und zeigte danach
+**3.0.1**. Die Scorecard-Seite nannte ebenfalls 3.0.1, als unterstuetzte
+Node-RED-Versionen 4.1.18 und 5.0.10 und eine Abhaengigkeit. Alle zwoelf
+angezeigten Scorecard-Regeln einschliesslich **Dependencies use latest
+versions** trugen einen gruenen Haken. Die Regel **P02 "Name matches
+repository"** wurde wie bei 3.0.0 nicht angezeigt; zur Einordnung siehe
+[Vorheriger Release 2.0.0](#vorheriger-release-200).
 
-## Bestaetigte Veroeffentlichung
+Die Katalogdatei `https://catalogue.nodered.org/catalogue.json`, aus der der
+Palette-Manager von Node-RED seine Versionen liest, nannte um 10:00 UTC noch
+3.0.0. Ihr Stand war von 09:12 UTC, also vor der Veroeffentlichung. Sie wird
+unabhaengig vom Katalog-Refresh nur einige Male am Tag neu erzeugt. Bis dahin
+bietet der Palette-Manager 3.0.1 nicht als Update an. Die Uebernahme in die
+Datei wurde nicht abgewartet; die Abfrage steht in
+[RELEASING.md](RELEASING.md), Abschnitt 5.
+
+Der Dependabot-Pull-Request 15 (Nodemailer 10.6.6) wurde nicht gemergt.
+Dependabot schloss ihn am 14. Dezember 2026 um 08:52 UTC selbst, zwei Minuten
+nach dem Fast-Forward von `main`.
+
+Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
+spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
+Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
+feststellen und nicht aus diesem Dokument ableiten.
+
+### Vorheriger Release 3.0.0
+
+Version 3.0.0 war vom 9. Dezember 2026 bis zur Veroeffentlichung von 3.0.1 am
+14. Dezember 2026 `latest`. Der Bereich `~3.0.x`, wie ihn der Palette-Manager
+eintraegt, erfasst 3.0.1; ein `npm update` aus diesem Bereich wurde nicht
+ausprobiert.
 
 | Eintrag | Bestaetigter Wert |
 | --- | --- |
-| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
-| Release | `3.0.0`, auf npm als `latest` veroeffentlicht |
-| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
 | Release-Tag | `v3.0.0`, annotiert |
 | Release-Commit | `5fff55e1a5a2e961dfdb73a7e69debb10a987567` |
 | Produktive Abhaengigkeit | Nodemailer `^10.6.5`; Lockfile: `10.6.5` |
-| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
-| Lizenz | MIT, Copyright 2026 Harald Paulus |
 | Tarball | `compeso-node-red-contrib-smtp-email-3.0.0.tgz`, 19.498 Bytes, 12 Dateien |
 | npm `dist.shasum` (SHA1) | `e567b75b41b83dcc2e16af9f0e6c1f613a688f05` |
 | npm `dist.integrity` | `sha512-62jq66Y0c96DMQVhp2Of/3BD/+Ffe/LuE6jzttWL1JajpWg8wGW7v57ejj3M4QBTeZ8M2h37ncx+lQs+xrFncg==` |
 
-- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
 - [GitHub-Release v3.0.0](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v3.0.0)
-- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
-- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
-3.0.0 bringt vier Aenderungen:
+3.0.0 brachte vier Aenderungen:
 
 - Startpruefung und Versand verlangen fuer Konten mit Login eine
   verschluesselte Verbindung sowie eine erfolgreiche Anmeldung. Die Regel gilt
@@ -128,14 +151,9 @@ Die Katalogdatei `https://catalogue.nodered.org/catalogue.json`, aus der der
 Palette-Manager von Node-RED seine Versionen liest, nannte um 17:29 UTC noch
 2.0.0. Ihr Stand war von 16:12 UTC, also vor der Veroeffentlichung. Sie wird
 unabhaengig vom Katalog-Refresh nur einige Male am Tag neu erzeugt. Bis dahin
-bietet der Palette-Manager 3.0.0 nicht als Update an. Die Uebernahme in die
-Datei wurde nicht abgewartet; die Abfrage steht in
-[RELEASING.md](RELEASING.md), Abschnitt 5.
-
-Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
-spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
-Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
-feststellen und nicht aus diesem Dokument ableiten.
+bot der Palette-Manager 3.0.0 nicht als Update an. Die Uebernahme in die
+Datei wurde nicht abgewartet; die Fassung der Datei vom 14. Dezember 2026,
+08:12 UTC, nannte 3.0.0.
 
 ### Vorheriger Release 2.0.0
 
@@ -336,14 +354,12 @@ und ein Dependabot-Pull-Request lag nicht vor. Gefunden haben es die Abfragen
 aus [RELEASING.md](RELEASING.md), Abschnitt 2; das bestaetigt die Lehre aus
 1.0.3.
 
-Version 3.0.1 (vorbereitet am 14. Dezember 2026, siehe
-[Vorbereitung 3.0.1](#vorbereitung-301-nicht-veroeffentlicht)) hebt den
-Bereich auf `^10.6.7` und das Lockfile auf 10.6.7, wegen GHSA-2rr7-3r8j-j22f
-(hohe Schwere) und GHSA-7j7x-qp4q-rwj3 (mittlere Schwere). Beide erschienen am
-13. Dezember 2026 um 17:30 UTC im Nodemailer-Repository, betreffen alle
-Versionen bis 10.6.6 und sind ab 10.6.7 behoben. Eigener Laufzeitcode wurde
-nicht geaendert. Der Bereich `^10.6.5` von 3.0.0 erlaubt 10.6.7 bereits,
-erzwingt es aber nicht.
+Version 3.0.1 (14. Dezember 2026) hebt den Bereich auf `^10.6.7` und das
+Lockfile auf 10.6.7, wegen GHSA-2rr7-3r8j-j22f (hohe Schwere) und
+GHSA-7j7x-qp4q-rwj3 (mittlere Schwere). Beide erschienen am 13. Dezember 2026
+um 17:30 UTC im Nodemailer-Repository, betreffen alle Versionen bis 10.6.6 und
+sind ab 10.6.7 behoben. Eigener Laufzeitcode wurde nicht geaendert. Der
+Bereich `^10.6.5` von 3.0.0 erlaubte 10.6.7 bereits, erzwang es aber nicht.
 
 - Eine praeparierte Adresse in `to`, `cc` oder `bcc` wurde an ein anderes
   Postfach zugestellt, als eine Pruefung derselben Adresse erwartet. Mit dem
@@ -426,6 +442,48 @@ Bei weiteren Aenderungen besonders erhalten:
   einen Zustand waehlt. Oeffnen und Speichern eines importierten Flows setzt
   damit keine Freigabe.
 
+## Nachgewiesene Tests fuer 3.0.1
+
+Am 14. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
+lokalen Laeufe fanden im Arbeitsbaum vor dem Commit statt; der Release-Commit
+`db89c25` packt zum selben Tarball.
+
+- `npm install`, `npm test`: **123 Tests** mit Nodemailer 10.6.7 im regulaeren
+  Lauf mit echten Loopback-Ports, darunter 18 mit echtem Nodemailer gegen
+  lokale Testserver. Neu sind zwei Tests in
+  `test/recipient-address-integration.test.js`. Sie lesen den Empfaenger aus
+  der Message und pruefen am lokalen Relay die Adressen aus `RCPT TO`. Mit
+  Nodemailer 10.6.5 schlugen genau diese beiden fehl; die uebrigen 121
+  bestanden mit beiden Versionen.
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
+  Ergebnis. Beides sind zeitabhaengige Ergebnisse. Die Advisories im
+  Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.7.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 3.0.0; `git diff --check` ohne Befund. `shasum` wie in der Tabelle
+  unter [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+- CI im Pull Request 16 und nach dem Push auf `main` (`db89c25`): gruen unter
+  Node.js 22, 24 und 26. Beide Commits des Pull Requests bestanden ausserdem
+  aus einem frischen Export `npm ci`, `npm test` und `npm audit`.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
+  mit **Nodemailer 10.6.7**. Das Kommando packte dabei das Tarball mit der
+  `shasum` aus derselben Tabelle.
+
+Alle Testdienste wurden beendet, die temporaeren Verzeichnisse entfernt.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, mit `npm test`, `npm audit` und `pack:check`,
+nicht mit dem Praxistest. Geprueft wurden Node-RED 5.0.10 und 4.1.18, nicht
+die deklarierte Mindestversion 4.0.0. Verglichen wurde mit Nodemailer 10.6.5,
+nicht mit 10.6.6. Die beiden neuen Faelle deckt `npm test` ab, kein Szenario
+des Praxistests; `cc` und `bcc` wurden nur mit Nodemailers Stream-Transport
+verglichen, nicht ueber den Send-Node. Der Kontrolllauf `--control` und die
+Editor-Pruefung im Browser wurden nicht wiederholt: Praxistest-Kommando und
+Editor-Dateien sind gegenueber 3.0.0 unveraendert. Nach der Veroeffentlichung
+wurde das Paket nicht erneut aus der Registry in Node-RED installiert;
+geprueft ist die Bytegleichheit des Tarballs.
+
 ## Nachgewiesene Tests fuer 3.0.0
 
 Am 9. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
@@ -443,7 +501,7 @@ lokalen Laeufe fanden im Arbeitsbaum vor dem Commit statt; der Release-Commit
   Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.5.
 - `npm run pack:check`: **12 Paketdateien**, dieselben wie bei 2.0.0;
   `git diff --check` ohne Befund. `shasum` wie in der Tabelle unter
-  [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+  [Vorheriger Release 3.0.0](#vorheriger-release-300).
 - CI im Pull Request 13 und nach dem Push auf `main` (`5fff55e`): gruen unter
   Node.js 22, 24 und 26. Beide Commits des Pull Requests bestanden ausserdem
   aus einem frischen Export `npm ci` und `npm test`.
