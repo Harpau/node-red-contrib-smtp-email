@@ -163,6 +163,10 @@ At least one recipient and either text or HTML content are required. A non-empty
 fixed string is not accepted for attachments; use a message path for attachment
 arrays.
 
+Separate several recipients in `to`, `cc` or `bcc` with commas. Two addresses
+with only a space between them name no recipient. If no recipient is left, the
+send fails on output 2.
+
 The top-level fields `msg.to`, `msg.cc`, `msg.bcc`, `msg.from`,
 `msg.replyTo`, `msg.subject`, `msg.payload`, `msg.html` and
 `msg.attachments` are still usable by configuring the matching path explicitly.
