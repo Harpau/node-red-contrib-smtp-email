@@ -69,10 +69,12 @@ repository"** wurde wie bei 3.0.0 nicht angezeigt; zur Einordnung siehe
 Die Katalogdatei `https://catalogue.nodered.org/catalogue.json`, aus der der
 Palette-Manager von Node-RED seine Versionen liest, nannte um 10:00 UTC noch
 3.0.0. Ihr Stand war von 09:12 UTC, also vor der Veroeffentlichung. Sie wird
-unabhaengig vom Katalog-Refresh nur einige Male am Tag neu erzeugt. Bis dahin
-bietet der Palette-Manager 3.0.1 nicht als Update an. Die Uebernahme in die
-Datei wurde nicht abgewartet; die Abfrage steht in
-[RELEASING.md](RELEASING.md), Abschnitt 5.
+unabhaengig vom Katalog-Refresh nach eigenem Zeitplan neu erzeugt. Die Fassung
+von 10:12 UTC, abgerufen um 10:13 UTC, nannte 3.0.1, rund eine halbe Stunde
+nach der Veroeffentlichung. Damit steht 3.0.1 dem Palette-Manager zur
+Verfuegung; im Palette-Manager selbst wurde das nicht geprueft. Die am
+14. Dezember 2026 abgerufenen Fassungen trugen die Zeiten 08:12, 09:12 und
+10:12 UTC. Die Abfrage steht in [RELEASING.md](RELEASING.md), Abschnitt 5.
 
 Der Dependabot-Pull-Request 15 (Nodemailer 10.6.6) wurde nicht gemergt.
 Dependabot schloss ihn am 14. Dezember 2026 um 08:52 UTC selbst, zwei Minuten
