@@ -208,10 +208,12 @@ Registry nannte die Version aber erst gut anderthalb Minuten spaeter.
   keine bestandene Scorecard-Pruefung.
 - Der Palette-Manager von Node-RED liest seine Versionen nicht von der
   Paketseite, sondern aus `https://catalogue.nodered.org/catalogue.json`. Diese
-  Datei wird unabhaengig vom Refresh nur einige Male am Tag neu erzeugt, Anfang
-  Dezember 2026 alle sechs bis neun Stunden; am 7. Dezember 2026 war sie nach
-  mehr als zehn Stunden noch nicht erneuert. Bis dahin bietet der
-  Palette-Manager die neue Version nicht als Update an. Stand abfragen:
+  Datei wird unabhaengig vom Refresh nach eigenem Zeitplan neu erzeugt, und
+  der Abstand schwankte: Anfang Dezember 2026 sechs bis neun Stunden, am
+  7. Dezember 2026 mehr als zehn Stunden, am 14. Dezember 2026 eine Stunde
+  (Fassungen von 08:12, 09:12 und 10:12 UTC). Bis zur naechsten Fassung bietet
+  der Palette-Manager die neue Version nicht als Update an; 3.0.1 stand rund
+  eine halbe Stunde nach dem Publish in der Datei. Stand abfragen:
 
   ```bash
   curl -s https://catalogue.nodered.org/catalogue.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const m=j.modules.find(x=>x.id==="@compeso/node-red-contrib-smtp-email");console.log(j.updated_at,m&&m.version)})'
