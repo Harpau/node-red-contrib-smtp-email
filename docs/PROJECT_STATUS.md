@@ -7,6 +7,56 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung 3.0.1 (nicht veroeffentlicht)
+
+Stand **14. Dezember 2026**: Version 3.0.1 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 3.0.0. Dieser Abschnitt haelt die
+Pruefergebnisse der Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn
+der bestaetigte Release-Stand im naechsten Abschnitt.
+
+3.0.1 bringt eine Aenderung: Nodemailer `^10.6.7` statt `^10.6.5` wegen
+GHSA-2rr7-3r8j-j22f und GHSA-7j7x-qp4q-rwj3; siehe
+[Warum es die Patchreleases gibt](#warum-es-die-patchreleases-gibt). Eigener
+Laufzeitcode ist unveraendert. Die README nennt neu, dass mehrere Empfaenger
+mit Kommas zu trennen sind.
+
+Am 14. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS,
+im Arbeitsbaum vor dem Commit:
+
+- `npm install`, `npm test`: **123 Tests** mit Nodemailer 10.6.7 im regulaeren
+  Lauf mit echten Loopback-Ports, darunter 18 mit echtem Nodemailer gegen
+  lokale Testserver. Neu sind zwei Tests in
+  `test/recipient-address-integration.test.js`. Sie lesen den Empfaenger aus
+  der Message und pruefen am lokalen Relay die Adressen aus `RCPT TO`. Mit
+  Nodemailer 10.6.5 schlugen genau diese beiden fehl; die uebrigen 121
+  bestanden mit beiden Versionen.
+- `npm audit`: keine bekannten Sicherheitsluecken; `npm outdated`: leeres
+  Ergebnis. Beides sind zeitabhaengige Ergebnisse. Die Advisories im
+  Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.7.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 3.0.0; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-3.0.1.tgz`, 19.934 Bytes, `shasum`
+  `dc9d89c0b8538902ec7af25c166f6c485a8c6d2c`, `integrity`
+  `sha512-L6mKzC0V7+ahJm01Qbb+LIpVQ5b9cYQP9ysAFgXEBkj//KmlmvGV4FzIgGkNI0GHpgBcLZwYYRcTXfy8Ce+g+g==`.
+  Das Changelog nennt als Datum den 14. Dezember 2026 und gehoert zum
+  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.10** und mit `--node-red 4` unter **Node-RED 4.1.18**, jeweils
+  mit **Nodemailer 10.6.7**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`. Alle Testdienste wurden beendet, die temporaeren
+  Verzeichnisse entfernt.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung. Die CI
+lief fuer diesen Stand noch nicht; sie laeuft erst mit einem Push oder Pull
+Request. Verglichen wurde mit Nodemailer 10.6.5, nicht mit 10.6.6. Die beiden
+neuen Faelle deckt `npm test` ab, kein Szenario des Praxistests; `cc` und
+`bcc` wurden nur mit Nodemailers Stream-Transport verglichen, nicht ueber den
+Send-Node. Der Kontrolllauf `--control` und die Editor-Pruefung im Browser
+wurden nicht wiederholt: Praxistest-Kommando und Editor-Dateien sind
+gegenueber 3.0.0 unveraendert.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -285,6 +335,37 @@ Vorbereitung des Release. `npm audit` meldete fuer das Lockfile 10.6.4 nichts,
 und ein Dependabot-Pull-Request lag nicht vor. Gefunden haben es die Abfragen
 aus [RELEASING.md](RELEASING.md), Abschnitt 2; das bestaetigt die Lehre aus
 1.0.3.
+
+Version 3.0.1 (vorbereitet am 14. Dezember 2026, siehe
+[Vorbereitung 3.0.1](#vorbereitung-301-nicht-veroeffentlicht)) hebt den
+Bereich auf `^10.6.7` und das Lockfile auf 10.6.7, wegen GHSA-2rr7-3r8j-j22f
+(hohe Schwere) und GHSA-7j7x-qp4q-rwj3 (mittlere Schwere). Beide erschienen am
+13. Dezember 2026 um 17:30 UTC im Nodemailer-Repository, betreffen alle
+Versionen bis 10.6.6 und sind ab 10.6.7 behoben. Eigener Laufzeitcode wurde
+nicht geaendert. Der Bereich `^10.6.5` von 3.0.0 erlaubt 10.6.7 bereits,
+erzwingt es aber nicht.
+
+- Eine praeparierte Adresse in `to`, `cc` oder `bcc` wurde an ein anderes
+  Postfach zugestellt, als eine Pruefung derselben Adresse erwartet. Mit dem
+  Send-Node nachgestellt: Mit Nodemailer 10.6.5 ging
+  `user@other.example @allowed.example` an `user@other.example`, obwohl der
+  Wert auf die erlaubte Domain endet, und `victim . attacker@corp.example` an
+  `attacker@corp.example`. Mit 10.6.7 nennt der erste Eintrag keinen
+  Empfaenger, der zweite geht an `victim.attacker@corp.example`.
+- Verhaltensaenderung durch 10.6.7: Ein Eintrag mit einem zweiten `@` hinter
+  der Adresse oder zwei Adressen, die nur ein Leerzeichen trennt, nennt keinen
+  Empfaenger mehr; bisher ging die Nachricht an die erste Adresse. Andere
+  Eintraege desselben Felds erhalten die Nachricht weiterhin. Bleibt kein
+  Empfaenger uebrig, endet der Versand an Ausgang 2 mit
+  `No recipients defined`. Kommas trennen Empfaenger wie bisher, im Vergleich
+  beider Versionen auch Semikolons.
+- `npm audit` meldete fuer das Lockfile 10.6.5 nichts, und GitHub zeigte keinen
+  Dependabot-Alert: Beide Advisories fehlten am 14. Dezember 2026 in der GitHub
+  Advisory Database. Der Dependabot-Pull-Request 15 vom 13. Dezember 2026,
+  04:22 UTC, schlug 10.6.6 vor. Diese Version enthaelt die Korrektur nicht;
+  10.6.7 erschien gut 13 Stunden spaeter. Gefunden haben es wieder die
+  Abfragen aus [RELEASING.md](RELEASING.md), Abschnitt 2, diesmal bei einer
+  Statusanalyse ohne Release-Anlass.
 
 ## Bewusst festgelegtes Verhalten
 

@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.0.1 (2026-12-14)
+
+### Security
+
+- Update Nodemailer from `^10.6.5` to `^10.6.7` (GHSA-2rr7-3r8j-j22f,
+  GHSA-7j7x-qp4q-rwj3). With Nodemailer up to 10.6.6 a crafted address in
+  `to`, `cc` or `bcc` could be delivered to a different mailbox than a check
+  of that address expects. `user@other.example @allowed.example` went to
+  `user@other.example`, although the value ends in the allowed domain.
+  `victim . attacker@corp.example` went to `attacker@corp.example`, while a
+  lenient reader of that address joins it to `victim.attacker@corp.example`.
+  Recipient fields may be read from `msg` paths, including headers of
+  received email, so this matters for flows that check such a value, for
+  example its domain, before it reaches the send node.
+- At release time both advisories were published in the Nodemailer repository
+  but not yet in the GitHub Advisory Database, so `npm audit` did not report
+  them for older Nodemailer versions.
+
+### Changed
+
+- An entry in `to`, `cc` or `bcc` that holds a second `@` after the mailbox,
+  or two addresses with only a space between them, now names no recipient.
+  Until now the message went to the first address. Other entries of the
+  field still receive the message. When no recipient is left, the send fails
+  on output 2 with `No recipients defined`. Separate several recipients with
+  commas.
+- No runtime code of this package changed. Node.js `>=22.0.0` and Node-RED
+  `>=4.0.0` remain required.
+
 ## 3.0.0 (2026-12-09)
 
 ### Breaking

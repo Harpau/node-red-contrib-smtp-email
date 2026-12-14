@@ -1,6 +1,6 @@
 {
   "name": "@compeso/node-red-contrib-smtp-email",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "SMTP email send node for Node-RED.",
   "license": "MIT",
   "type": "commonjs",
