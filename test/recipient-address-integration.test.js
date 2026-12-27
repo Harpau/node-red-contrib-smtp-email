@@ -102,3 +102,77 @@ test("whitespace around a dot of the local part keeps the whole local part", { t
   assert.deepEqual(envelopeRecipients(relay), ["victim.attacker@corp.example"]);
   assert.equal(deliveredMessages(relay).length, 1);
 });
+
+// A check of these strings can read allowed.example, while Nodemailer before the
+// version that fixes the named advisory delivered to a mailbox at another
+// domain. 10.6.11 is the first version that fixes all of them.
+const CRAFTED_ENTRIES = [
+  ["an unclosed comment inside an angle address (GHSA-ppgq-hq5v-jvjg)", "<user@other.example(@allowed.example"],
+  ["a second angle address (GHSA-88gx-fmgj-xx9h)", "Name <user@other.example> <second@allowed.example>"],
+  ["a second, unclosed angle address (GHSA-88gx-fmgj-xx9h)", "<user@other.example> <@allowed.example"],
+  ["an empty quoted string behind the domain (GHSA-wwx8-gmvg-m95h)", 'user@allowed.example"".other.example'],
+  ["an empty angle address behind the domain (GHSA-wwx8-gmvg-m95h)", "user@allowed.example<>.other.example"],
+  ["a bare line break before a dot (GHSA-x4pp-6hmm-9gm8)", "user@allowed.example\r\n.other.example"],
+  ["a control character before a dot (GHSA-x4pp-6hmm-9gm8)", "user@allowed.example \u0000.other.example"],
+  ["a backslash before a second @ (GHSA-x4pp-6hmm-9gm8)", "user@allowed.example\\@other.example"],
+  ["a no-break space before a dot (Nodemailer 10.6.10)", "user@other.example\u00a0.allowed.example"],
+];
+
+for (const [name, entry] of CRAFTED_ENTRIES) {
+  test(`${name} names no recipient`, { timeout: 10000 }, async (t) => {
+    const relay = await startRelay(t);
+    const node = createSendNode(relay);
+
+    const alone = await send(node, entry);
+
+    assert.equal(alone.output, 2);
+    assert.deepEqual(envelopeRecipients(relay), []);
+    assert.deepEqual(deliveredMessages(relay), []);
+
+    // Next to a valid entry only the valid one receives the message.
+    const mixed = await send(node, `valid@allowed.example, ${entry}`);
+
+    assert.equal(mixed.output, 1);
+    assert.deepEqual(mixed.smtpEmail.accepted, ["valid@allowed.example"]);
+    assert.deepEqual(envelopeRecipients(relay), ["valid@allowed.example"]);
+    assert.equal(deliveredMessages(relay).length, 1);
+  });
+}
+
+// U+FF20 is a fullwidth "@". No conformant reader takes this for a domain, but
+// Nodemailer up to 10.6.7 encoded it into an "xn--" domain that anybody could
+// register (GHSA-f2c2-38w6-2hm2). Later versions pass it on as it is, so that no
+// server can deliver it, or refuse the entry.
+test("a domain that IDNA rejects is not encoded into another domain", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay);
+
+  await send(node, "valid@allowed.example, user@allowed.example\uff20other.example");
+
+  const recipients = envelopeRecipients(relay);
+
+  assert.equal(recipients[0], "valid@allowed.example");
+  assert.deepEqual(recipients.filter((address) => address.includes("xn--")), []);
+});
+
+// The stricter parser must not refuse the usual forms.
+test("ordinary address forms still reach their recipients", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay);
+
+  const result = await send(
+    node,
+    '"Doe, Jane" <jane@allowed.example>, john@allowed.example (John), <plain@allowed.example>, user@b\u00fccher.example',
+  );
+  const recipients = [
+    "jane@allowed.example",
+    "john@allowed.example",
+    "plain@allowed.example",
+    "user@xn--bcher-kva.example",
+  ];
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.accepted, recipients);
+  assert.deepEqual(envelopeRecipients(relay), recipients);
+  assert.equal(deliveredMessages(relay).length, 1);
+});
