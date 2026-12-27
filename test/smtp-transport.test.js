@@ -188,3 +188,39 @@ test("sanitizeErrorMessage redacts configured secrets", () => {
 
   assert.equal(message, "Authentication failed for [redacted] with [redacted] at [redacted]");
 });
+
+test("sanitizeErrorMessage redacts secrets that Nodemailer quotes as JSON", () => {
+  const username = "EXAMPLE\\test-user";
+  const message = sanitizeErrorMessage(new Error(`Invalid sender ${JSON.stringify(username)}, ${username}`), [username]);
+
+  assert.equal(message, 'Invalid sender "[redacted]", [redacted]');
+});
+
+// Redacting one secret must not leave the rest of another one that contains it,
+// in whatever order they are given.
+for (const [name, secrets] of [
+  ["a password that contains the username", ["smtp.example.invalid", "test-user", "test-user2026!"]],
+  ["a username that contains the password", ["smtp.example.invalid", "test-user2026", "user2026"]],
+  ["a username that contains the host", ["example.invalid", "test-user@example.invalid", "placeholder"]],
+  ["a password that contains the host", ["example.invalid", "test-user", "at-example.invalid-2026"]],
+  ["a password that contains a username with a backslash", ["smtp.example.invalid", "EXAMPLE\\test-user", "EXAMPLE\\test-user\\2026"]],
+  ["a password that is a part of the replacement text", ["smtp.example.invalid", "test-user", "redacted"]],
+]) {
+  test(`sanitizeErrorMessage redacts ${name}`, () => {
+    for (const order of [secrets, secrets.toReversed()]) {
+      for (const secret of secrets) {
+        const message = sanitizeErrorMessage(new Error(`Refused ${secret}, quoted ${JSON.stringify(secret)}.`), order);
+
+        assert.equal(message, 'Refused [redacted], quoted "[redacted]".');
+      }
+    }
+  });
+}
+
+test("sanitizeErrorMessage keeps messages without a secret and its fallback text", () => {
+  assert.equal(sanitizeErrorMessage(new Error("Connection closed"), [undefined, "", null, "test-user"]), "Connection closed");
+  assert.equal(sanitizeErrorMessage(new Error("Connection closed"), [undefined, ""]), "Connection closed");
+  assert.equal(sanitizeErrorMessage(new Error("Connection closed")), "Connection closed");
+  assert.equal(sanitizeErrorMessage(new Error(""), ["test-user"]), "SMTP email send failed");
+  assert.equal(sanitizeErrorMessage(undefined, ["test-user"]), "SMTP email send failed");
+});
