@@ -1,19 +1,32 @@
 # Projektstand fuer neue Chats
 
-Zuletzt bestaetigter Release-Stand: **14. Dezember 2026**.
+Zuletzt bestaetigter Release-Stand: **27. Dezember 2026**.
 
 Dieses Dokument bewahrt Entscheidungen und Pruefergebnisse. Es ersetzt keine
 aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung 3.0.2 (nicht veroeffentlicht)
+## Bestaetigte Veroeffentlichung
 
-Stand **27. Dezember 2026**: Version 3.0.2 ist vorbereitet (`package.json`,
-`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
-npm veroeffentlicht; `latest` ist dort 3.0.1. Dieser Abschnitt haelt die
-Pruefergebnisse der Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn
-der bestaetigte Release-Stand im naechsten Abschnitt.
+| Eintrag | Bestaetigter Wert |
+| --- | --- |
+| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
+| Release | `3.0.2`, auf npm als `latest` veroeffentlicht |
+| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
+| Release-Tag | `v3.0.2`, annotiert |
+| Release-Commit | `4f7ff77d2a0f1e90517668040bbf6bba9c57dc66` |
+| Produktive Abhaengigkeit | Nodemailer `^10.6.11`; Lockfile: `10.6.11` |
+| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
+| Lizenz | MIT, Copyright 2026 Harald Paulus |
+| Tarball | `compeso-node-red-contrib-smtp-email-3.0.2.tgz`, 20.376 Bytes, 12 Dateien |
+| npm `dist.shasum` (SHA1) | `d2b8a7e78a279458e375c38b2d06bf1ab9675e13` |
+| npm `dist.integrity` | `sha512-DpBI6TAwVyb/0zsar6TdM5lZ0zolmm4qLCbRxCyrTvNs/xoGYETVDaHJTdCpYA/74hrNXi3iWowdgllhWfOlOw==` |
+
+- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
+- [GitHub-Release v3.0.2](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v3.0.2)
+- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
+- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
 3.0.2 bringt eine Aenderung: Nodemailer `^10.6.11` statt `^10.6.7` wegen fuenf
 Advisories zum Adressparser; siehe
@@ -31,9 +44,10 @@ doppelte Laenge jeweils etwa die vierfache Zeit; mit 11.4.1 keine messbare
 Blockade. Das Changelog nennt die Luecke. Sie zu schliessen erfordert den
 Wechsel auf Nodemailer 11, der Verhalten aendert (zum Beispiel scheitert ein
 ungueltiger Absender) und deshalb nicht in diesem Patchrelease steckt. Der
-offene Dependabot-Pull-Request 20 schlaegt 11.1.0 vor; diese Version enthaelt
-die Korrektur noch nicht. Sobald das Advisory in der GitHub Advisory Database
-steht, wird `npm audit` in der CI fuer 10.6.11 voraussichtlich fehlschlagen.
+Dependabot-Pull-Request 20 schlaegt 11.1.0 vor; diese Version enthaelt die
+Korrektur noch nicht. Er war nach dem Release weiter offen. Sobald das Advisory
+in der GitHub Advisory Database steht, wird `npm audit` in der CI fuer 10.6.11
+voraussichtlich fehlschlagen.
 
 Die uebrigen Advisories, die erst in 11.x behoben sind, treffen dieses Paket
 nach Durchsicht nicht: Es uebergibt weder `service` (GHSA-66j7-cqp9-q65m) noch
@@ -41,65 +55,70 @@ eine Verbindungs-URL (GHSA-7pv9-32cg-2c45, GHSA-hx48-g5f7-gf47), lehnt `tls` in
 Attachments ab (GHSA-3p5m-c923-8vwg) und setzt die Zugriffssperren am Transport
 (GHSA-cmwp-c7pw-77gh). GHSA-vjpc-3v99-w874 betrifft nur 11.0.0 bis 11.4.0.
 
-Am 27. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS,
-im Arbeitsbaum vor dem Commit:
+Der Release lief am 27. Dezember 2026 ueber den
+[Pull Request 21](https://github.com/Harpau/node-red-contrib-smtp-email/pull/21):
+`1d1636f` bringt das Nodemailer-Update mit seinen Regressionstests und dem
+Absatz in der README, `4f7ff77` (`chore: release 3.0.2`) Version, Changelog
+und Dokumentation. Die CI war im Pull Request und nach dem Fast-Forward von
+`main` unter Node.js 22, 24 und 26 gruen. Release-Commit, Ziel des Tags und
+Registry-`gitHead` sind derselbe Commit. Die Testnachweise stehen unter
+[Nachgewiesene Tests fuer 3.0.2](#nachgewiesene-tests-fuer-302).
 
-- `npm install`, `npm test`: **134 Tests** mit Nodemailer 10.6.11. Neu sind elf
-  Tests in `test/recipient-address-integration.test.js`: zehn mit
-  praeparierten Adressen, einer mit ueblichen Schreibweisen. Mit Nodemailer
-  10.6.7 schlugen genau die zehn fehl. Mit 11.4.1 bestanden 133; der
-  aeltere Test zum zweiten `@` scheitert dort, weil er die Fehlermeldung
-  `No recipients defined` erwartet, deren Text 11.x geaendert hat.
-- `npm audit`: keine bekannten Sicherheitsluecken, weder fuer 10.6.11 noch fuer
-  das betroffene 10.6.7. `npm outdated` nennt 11.4.1 als `latest`; der Bereich
-  schliesst 11.x aus, die Scorecard-Regel D03 wird deshalb warnen.
-- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
-  wie bei 3.0.1; `git diff --check` ohne Befund. Tarball
-  `compeso-node-red-contrib-smtp-email-3.0.2.tgz`, 20.376 Bytes, `shasum`
-  `d2b8a7e78a279458e375c38b2d06bf1ab9675e13`, `integrity`
-  `sha512-DpBI6TAwVyb/0zsar6TdM5lZ0zolmm4qLCbRxCyrTvNs/xoGYETVDaHJTdCpYA/74hrNXi3iWowdgllhWfOlOw==`.
-  Das Changelog nennt als Datum den 27. Dezember 2026 und gehoert zum
-  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
-- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
-  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
-  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
-  mit **Nodemailer 10.6.11**. Das Kommando packte dabei das Tarball mit
-  derselben `shasum`. Alle Testdienste wurden beendet, die temporaeren
-  Verzeichnisse entfernt.
+Der Tag wurde am 27. Dezember 2026 um 16:53 UTC gepusht, das Paket um 16:58 UTC
+auf npm veroeffentlicht und der GitHub-Release erst nach bestaetigtem
+npm-Erfolg um 16:59 UTC aus dem Entwurf freigeschaltet. Veroeffentlicht wurde
+aus einem frischen Klon des Tags, dessen `npm pack --dry-run` vorab die
+`shasum` des getesteten Artefakts ergab. Der Publish gelang im ersten Versuch.
+Das CLI hatte den Erfolg schon gemeldet, als die Registry die Version noch mit
+`E404` beantwortete; gut eine Minute spaeter nannte sie 3.0.2. Das von npm
+abgerufene Tarball war bytegleich mit dem getesteten Artefakt, und eine frische
+Installation aus der Registry zog Nodemailer 10.6.11.
 
-Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung. Die CI
-lief fuer diesen Stand noch nicht; sie laeuft erst mit einem Push oder Pull
-Request. Die neuen Adressfaelle deckt `npm test` fuer `to` ab, kein Szenario
-des Praxistests; `cc` und `bcc` wurden nicht eigens geprueft. Fuer
-GHSA-6jq5-7362-344c gibt es keinen Test im Repository. Der Kontrolllauf
-`--control` und die Editor-Pruefung im Browser wurden nicht wiederholt:
-Praxistest-Kommando und Editor-Dateien sind gegenueber 3.0.1 unveraendert.
+Den Katalog-Refresh loeste der Anwender am 27. Dezember 2026 gegen 17:00 UTC
+selbst mit **check for update** auf der Paketseite aus. Die Seite zeigte davor
+3.0.1 und danach **3.0.2**, abgerufen um 17:03 UTC. Die Scorecard-Seite nannte
+ebenfalls 3.0.2 und eine Abhaengigkeit; alle zwoelf angezeigten Regeln (P01 bis
+P07, N01, N02, D01 bis D03) trugen einen gruenen Haken.
 
-## Bestaetigte Veroeffentlichung
+Die Scorecard prueft anders als noch bei 3.0.1 am 14. Dezember. **D03** heisst
+jetzt **No deprecated or vulnerable dependencies**: Die Regel verlangt nicht
+mehr die neueste Version, sondern warnt, wenn die Version, die npm installieren
+wuerde, abgekuendigt ist oder `npm audit` fuer sie eine Luecke kennt. Nodemailer
+10.x ist damit zulaessig; wird GHSA-6jq5-7362-344c in die GitHub Advisory
+Database aufgenommen, warnt D03 voraussichtlich auch ohne neuen Release. **P02**
+heisst jetzt **Repository is for this package** und wird wieder angezeigt.
+
+Die Katalogdatei fuer den Palette-Manager nannte um 17:03 UTC noch 3.0.1; ihr
+Stand war von 16:54 UTC, also vor der Veroeffentlichung. Die Uebernahme in die
+Datei wurde nicht abgewartet; die Abfrage steht in [RELEASING.md](RELEASING.md),
+Abschnitt 5.
+
+Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
+spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
+Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
+feststellen und nicht aus diesem Dokument ableiten.
+
+### Vorheriger Release 3.0.1
+
+Version 3.0.1 war vom 14. bis 27. Dezember 2026 `latest`. Der Bereich `^10.6.7`
+erlaubt Nodemailer 10.6.11, erzwingt es aber nicht: Eine bestehende
+Installation behaelt die Version, die sie beim Installieren bekam.
 
 | Eintrag | Bestaetigter Wert |
 | --- | --- |
-| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
-| Release | `3.0.1`, auf npm als `latest` veroeffentlicht |
-| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
 | Release-Tag | `v3.0.1`, annotiert |
 | Release-Commit | `db89c25f9a88739ebc20fc861d85550e3a908349` |
 | Produktive Abhaengigkeit | Nodemailer `^10.6.7`; Lockfile: `10.6.7` |
-| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
-| Lizenz | MIT, Copyright 2026 Harald Paulus |
 | Tarball | `compeso-node-red-contrib-smtp-email-3.0.1.tgz`, 19.934 Bytes, 12 Dateien |
 | npm `dist.shasum` (SHA1) | `dc9d89c0b8538902ec7af25c166f6c485a8c6d2c` |
 | npm `dist.integrity` | `sha512-L6mKzC0V7+ahJm01Qbb+LIpVQ5b9cYQP9ysAFgXEBkj//KmlmvGV4FzIgGkNI0GHpgBcLZwYYRcTXfy8Ce+g+g==` |
 
-- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
 - [GitHub-Release v3.0.1](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v3.0.1)
-- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
-- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
-3.0.1 bringt eine Aenderung: Nodemailer `^10.6.7` statt `^10.6.5` wegen
+3.0.1 brachte eine Aenderung: Nodemailer `^10.6.7` statt `^10.6.5` wegen
 GHSA-2rr7-3r8j-j22f und GHSA-7j7x-qp4q-rwj3; siehe
 [Warum es die Patchreleases gibt](#warum-es-die-patchreleases-gibt). Eigener
-Laufzeitcode ist unveraendert. Die README nennt neu, dass mehrere Empfaenger
+Laufzeitcode blieb unveraendert. Die README nennt seitdem, dass mehrere Empfaenger
 mit Kommas zu trennen sind.
 
 Der Release lief am 14. Dezember 2026 ueber den
@@ -147,11 +166,6 @@ Verfuegung; im Palette-Manager selbst wurde das nicht geprueft. Die am
 Der Dependabot-Pull-Request 15 (Nodemailer 10.6.6) wurde nicht gemergt.
 Dependabot schloss ihn am 14. Dezember 2026 um 08:52 UTC selbst, zwei Minuten
 nach dem Fast-Forward von `main`.
-
-Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
-spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
-Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
-feststellen und nicht aus diesem Dokument ableiten.
 
 ### Vorheriger Release 3.0.0
 
@@ -453,10 +467,9 @@ Bereich `^10.6.5` von 3.0.0 erlaubte 10.6.7 bereits, erzwang es aber nicht.
   Abfragen aus [RELEASING.md](RELEASING.md), Abschnitt 2, diesmal bei einer
   Statusanalyse ohne Release-Anlass.
 
-Version 3.0.2 (vorbereitet am 27. Dezember 2026, siehe
-[Vorbereitung 3.0.2](#vorbereitung-302-nicht-veroeffentlicht)) hebt den Bereich
-auf `^10.6.11` und das Lockfile auf 10.6.11, wegen fuenf Advisories zum
-Adressparser, erschienen zwischen dem 19. und 22. Dezember 2026:
+Version 3.0.2 (27. Dezember 2026) hebt den Bereich auf `^10.6.11` und das
+Lockfile auf 10.6.11, wegen fuenf Advisories zum Adressparser, erschienen
+zwischen dem 19. und 22. Dezember 2026:
 GHSA-ppgq-hq5v-jvjg und GHSA-88gx-fmgj-xx9h (hohe Schwere),
 GHSA-x4pp-6hmm-9gm8, GHSA-wwx8-gmvg-m95h und GHSA-f2c2-38w6-2hm2 (mittlere
 Schwere). Erst 10.6.11 behebt alle fuenf. Der Bereich `^10.6.7` von 3.0.1
@@ -534,6 +547,43 @@ Bei weiteren Aenderungen besonders erhalten:
   einen Zustand waehlt. Oeffnen und Speichern eines importierten Flows setzt
   damit keine Freigabe.
 
+## Nachgewiesene Tests fuer 3.0.2
+
+Am 27. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
+lokalen Laeufe fanden im Arbeitsbaum vor dem Commit statt; der Release-Commit
+`4f7ff77` packt zum selben Tarball.
+
+- `npm install`, `npm test`: **134 Tests** mit Nodemailer 10.6.11. Neu sind elf
+  Tests in `test/recipient-address-integration.test.js`: zehn mit
+  praeparierten Adressen, einer mit ueblichen Schreibweisen. Mit Nodemailer
+  10.6.7 schlugen genau die zehn fehl. Mit 11.4.1 bestanden 133; der
+  aeltere Test zum zweiten `@` scheitert dort, weil er die Fehlermeldung
+  `No recipients defined` erwartet, deren Text 11.x geaendert hat.
+- `npm audit`: keine bekannten Sicherheitsluecken, weder fuer 10.6.11 noch fuer
+  das betroffene 10.6.7. `npm outdated` nennt 11.4.1 als `latest`; der Bereich
+  schliesst 11.x aus.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 3.0.1; `git diff --check` ohne Befund. `shasum` wie in der Tabelle
+  unter [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+- CI im Pull Request 21 und nach dem Push auf `main` (`4f7ff77`): gruen unter
+  Node.js 22, 24 und 26. Beide Commits des Pull Requests bestanden ausserdem
+  aus einem frischen Export `npm ci`, `npm test` und `npm audit`.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 10.6.11**. Das Kommando packte dabei das Tarball mit der
+  `shasum` aus derselben Tabelle. Alle Testdienste wurden beendet, die temporaeren
+  Verzeichnisse entfernt.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, nicht mit dem Praxistest. Das veroeffentlichte
+Paket wurde aus der Registry installiert, aber nicht erneut in Node-RED
+gestartet. Die neuen Adressfaelle deckt `npm test` fuer `to` ab, kein Szenario
+des Praxistests; `cc` und `bcc` wurden nicht eigens geprueft. Fuer
+GHSA-6jq5-7362-344c gibt es keinen Test im Repository. Der Kontrolllauf
+`--control` und die Editor-Pruefung im Browser wurden nicht wiederholt:
+Praxistest-Kommando und Editor-Dateien sind gegenueber 3.0.1 unveraendert.
+
 ## Nachgewiesene Tests fuer 3.0.1
 
 Am 14. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
@@ -552,7 +602,7 @@ lokalen Laeufe fanden im Arbeitsbaum vor dem Commit statt; der Release-Commit
   Nodemailer-Repository nannten keine Korrektur oberhalb von 10.6.7.
 - `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
   wie bei 3.0.0; `git diff --check` ohne Befund. `shasum` wie in der Tabelle
-  unter [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+  unter [Vorheriger Release 3.0.1](#vorheriger-release-301).
 - CI im Pull Request 16 und nach dem Push auf `main` (`db89c25`): gruen unter
   Node.js 22, 24 und 26. Beide Commits des Pull Requests bestanden ausserdem
   aus einem frischen Export `npm ci`, `npm test` und `npm audit`.

@@ -57,8 +57,11 @@ npm audit
   Die Abhaengigkeit gezielt aktualisieren, Lockfile mitfuehren und testen;
   nicht nur fuer eine gruene Scorecard ungeprueft aktualisieren.
 - Die [Scorecard-Regel D03](https://github.com/node-red/node-red-dev-cli/blob/main/docs/D03.md)
-  warnt, wenn die neueste Abhaengigkeitsversion ausserhalb des deklarierten
-  Bereichs liegt. `^9.1.1` erlaubt beispielsweise keine Version 10.x.
+  warnt, wenn die Version, die npm fuer eine Abhaengigkeit installieren wuerde,
+  abgekuendigt ist oder eine bekannte Luecke hat (Stand 27. Dezember 2026). Sie
+  nutzt dieselben Daten wie `npm audit` und kann deshalb auch ohne neuen Release
+  dieses Pakets umschlagen. Eine aeltere Major-Version ist zulaessig; bis zum
+  Release 3.0.1 verlangte die Regel noch die neueste Version.
 
 ## 3. Release vorbereiten und validieren
 
@@ -203,8 +206,8 @@ Registry nannte die Version aber erst gut anderthalb Minuten spaeter.
   Version; so war es bei 2.0.0.
 - Die angezeigte Paketversion kontrollieren und die
   [Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
-  oeffnen. Insbesondere **Dependencies use latest versions** am tatsaechlichen
-  Symbol der Regel pruefen. Ein erfolgreicher Katalog-Refresh allein beweist
+  oeffnen. Insbesondere **No deprecated or vulnerable dependencies** am
+  tatsaechlichen Symbol der Regel pruefen. Ein erfolgreicher Katalog-Refresh allein beweist
   keine bestandene Scorecard-Pruefung.
 - Der Palette-Manager von Node-RED liest seine Versionen nicht von der
   Paketseite, sondern aus `https://catalogue.nodered.org/catalogue.json`. Diese
