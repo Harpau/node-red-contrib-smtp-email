@@ -7,6 +7,70 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung 4.0.0 (nicht veroeffentlicht)
+
+Stand **27. Dezember 2026**: Version 4.0.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 3.0.2. Die Versionsnummer ist ein
+Vorschlag. Dieser Abschnitt haelt die Pruefergebnisse der Vorbereitung fest.
+Nach der Veroeffentlichung ersetzt ihn der bestaetigte Release-Stand im
+naechsten Abschnitt.
+
+4.0.0 hebt Nodemailer von `^10.6.11` auf `^11.4.1` und schliesst damit
+GHSA-6jq5-7362-344c. Dazu schwaerzt `sanitizeErrorMessage` Zugangsdaten jetzt
+vollstaendig, auch wenn eines der Geheimnisse ein anderes enthaelt. Warum das ein Major-Sprung ist und was sich fuer Anwender
+aendert, steht unter
+[Warum es die Patchreleases gibt](#warum-es-die-patchreleases-gibt). Bis zur
+Veroeffentlichung bleibt das ausgelieferte 3.0.2 von der Luecke betroffen.
+Danach kommt 4.0.0 im Palette-Manager nur durch ein bewusstes Update an, weil
+der Bereich `~3.0.x` es ausschliesst.
+
+11.4.1 war am 27. Dezember 2026 die neueste Version und die erste, fuer die das
+Nodemailer-Repository kein offenes Advisory nennt; 11.0.0 bis 11.4.0 sind von
+GHSA-vjpc-3v99-w874 betroffen. Der Dependabot-Pull-Request 20 schlaegt weiter
+11.1.0 vor, ohne die Korrektur fuer GHSA-6jq5-7362-344c (erst ab 11.2.0). Er
+wurde nicht angefasst.
+
+Am 27. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS,
+im Arbeitsbaum vor dem Commit:
+
+- `npm install`, `npm test`: **148 Tests** mit Nodemailer 11.4.1, davon 14 neu.
+  Mit Nodemailer 10.6.11 und dem Laufzeitcode von 3.0.2 schlugen 23 fehl: 13
+  der neuen und zehn aeltere Tests mit praeparierten Adressen, die jetzt
+  zusaetzlich `msg.smtpEmail.rejected` pruefen. Der vierzehnte neue Test
+  sichert unveraendertes Verhalten: leere Geheimnisse und leere Meldung.
+- Zwei der neuen Tests decken GHSA-6jq5-7362-344c ab, je einer fuer
+  Startpruefung und Versand: Ein lokaler TLS-Testserver bietet nur
+  `AUTH CRAM-MD5` an und antwortet mit `334 `, 64.000 Leerzeichen und
+  `\r\r\r\n`. Mit 10.6.11 blockierte das den Event-Loop 4 bis 6 Sekunden,
+  mit 11.4.1 dauern beide Tests rund 10 Millisekunden. Die Grenze im Test
+  liegt bei einer Sekunde.
+- `npm audit`: keine bekannten Sicherheitsluecken, auch nicht fuer das
+  betroffene 10.6.11; GHSA-6jq5-7362-344c fehlte noch in der GitHub Advisory
+  Database. `npm outdated`: leeres Ergebnis.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 3.0.2; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-4.0.0.tgz`, 21.885 Bytes, `shasum`
+  `6059191348da1d32adb7996cbed81006674691a5`, `integrity`
+  `sha512-tsIYzDrGNlL6atIeABmScnYrOX61G0wdBg7RSk/DY4HX595xr408Vo2YpBiciUsJ/4mTHYotWzcFDC9cYzBFLA==`.
+  Das Changelog nennt als Datum den 27. Dezember 2026 und gehoert zum
+  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`. Alle Testdienste wurden beendet, die temporaeren
+  Verzeichnisse entfernt.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung. Die CI
+lief fuer diesen Stand noch nicht; sie laeuft erst mit einem Push oder Pull
+Request. Die Faelle aus Nodemailer 11 (CRAM-MD5, ungueltiger Absender,
+unbrauchbare Empfaenger, Weiterleitung von https auf http) deckt `npm test`
+ab, kein Szenario des Praxistests. Die Namen von Anhaengen ohne Dateinamen
+wurden einmalig verglichen, ohne Test im Repository. Der Kontrolllauf
+`--control` und die Editor-Pruefung im Browser wurden nicht wiederholt; am
+Send-Node ist nur ein Absatz der Hilfe neu.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -34,26 +98,13 @@ Advisories zum Adressparser; siehe
 Laufzeitcode ist unveraendert. Die README nennt neu, dass auch ein Eintrag mit
 zwei Adressen oder einem zweiten `@` keinen Empfaenger nennt.
 
-**Bekannte offene Luecke:** GHSA-6jq5-7362-344c (mittlere Schwere, 25. Dezember
-2026) ist erst ab Nodemailer 11.2.0 behoben und betrifft auch 10.6.11. Ein
-SMTP-Server, an dem sich ein Konto mit Zugangsdaten anmeldet, kann mit einer
-einzigen praeparierten CRAM-MD5-Antwort den ganzen Node-RED-Prozess blockieren.
-Mit dem Transportcode dieses Pakets ueber TLS nachgestellt, bei Startpruefung
-und Versand: 64.000 Leerzeichen blockierten mit 10.6.11 gut 4 Sekunden, die
-doppelte Laenge jeweils etwa die vierfache Zeit; mit 11.4.1 keine messbare
-Blockade. Das Changelog nennt die Luecke. Sie zu schliessen erfordert den
-Wechsel auf Nodemailer 11, der Verhalten aendert (zum Beispiel scheitert ein
-ungueltiger Absender) und deshalb nicht in diesem Patchrelease steckt. Der
-Dependabot-Pull-Request 20 schlaegt 11.1.0 vor; diese Version enthaelt die
-Korrektur noch nicht. Er war nach dem Release weiter offen. Sobald das Advisory
-in der GitHub Advisory Database steht, wird `npm audit` in der CI fuer 10.6.11
-voraussichtlich fehlschlagen.
-
-Die uebrigen Advisories, die erst in 11.x behoben sind, treffen dieses Paket
-nach Durchsicht nicht: Es uebergibt weder `service` (GHSA-66j7-cqp9-q65m) noch
-eine Verbindungs-URL (GHSA-7pv9-32cg-2c45, GHSA-hx48-g5f7-gf47), lehnt `tls` in
-Attachments ab (GHSA-3p5m-c923-8vwg) und setzt die Zugriffssperren am Transport
-(GHSA-cmwp-c7pw-77gh). GHSA-vjpc-3v99-w874 betrifft nur 11.0.0 bis 11.4.0.
+Von den Advisories, die erst in 11.x behoben sind, trifft 3.0.2 nur
+GHSA-6jq5-7362-344c; siehe
+[Vorbereitung 4.0.0](#vorbereitung-400-nicht-veroeffentlicht). Die uebrigen
+treffen dieses Paket nach Durchsicht nicht: Es uebergibt weder `service`
+(GHSA-66j7-cqp9-q65m) noch eine Verbindungs-URL (GHSA-7pv9-32cg-2c45,
+GHSA-hx48-g5f7-gf47), lehnt `tls` in Attachments ab (GHSA-3p5m-c923-8vwg) und
+setzt die Zugriffssperren am Transport (GHSA-cmwp-c7pw-77gh). GHSA-vjpc-3v99-w874 betrifft nur 11.0.0 bis 11.4.0.
 
 Der Release lief am 27. Dezember 2026 ueber den
 [Pull Request 21](https://github.com/Harpau/node-red-contrib-smtp-email/pull/21):
@@ -488,6 +539,47 @@ erlaubt 10.6.11 bereits, erzwingt es aber nicht.
   10.6.8 wegen seiner Wartefrist aus. Gefunden haben es wieder die Abfragen
   aus [RELEASING.md](RELEASING.md), Abschnitt 2.
 
+Version 4.0.0 (vorbereitet am 27. Dezember 2026, siehe
+[Vorbereitung 4.0.0](#vorbereitung-400-nicht-veroeffentlicht)) hebt den Bereich
+auf `^11.4.1` und das Lockfile auf 11.4.1, wegen GHSA-6jq5-7362-344c (mittlere
+Schwere, 25. Dezember 2026, betroffen 3.0.0 bis 11.1.0). Ein SMTP-Server, an
+dem sich ein Konto mit Zugangsdaten anmeldet, konnte mit einer einzigen
+praeparierten CRAM-MD5-Antwort den ganzen Node-RED-Prozess blockieren. Fuer
+10.x gibt es keine Korrektur.
+
+Nodemailer 11 liest Adressen strenger. Ein Teil der Nachrichten, die 3.0.2
+verschickt, geht damit nicht mehr oder an weniger Empfaenger hinaus; deshalb
+ein Major-Sprung. Mit dem Send-Node im Vergleich beider Versionen nachgestellt:
+
+- Ein Eintrag in `to`, `cc` oder `bcc` muss als Ganzes eine Adresse sein.
+  `jane@example.invalid Jane` erhaelt keine Nachricht mehr, 10.6.11 las die
+  Adresse noch heraus. Solche Eintraege stehen jetzt im Wortlaut in
+  `info.rejected`, und `msg.smtpEmail.rejected` gibt sie unveraendert aus,
+  hinter den vom Server abgelehnten Empfaengern. Eine Codeaenderung war dafuer
+  nicht noetig. Bleibt mindestens ein Empfaenger uebrig, ist das wie jede
+  Teilannahme ein Erfolg an Ausgang 1.
+- Ein ungueltiger Absender scheitert mit `EENVELOPE` an Ausgang 2, bevor eine
+  Verbindung entsteht. Mit 10.6.11 ging `Forwarder` als Absender mit leerem
+  Return-Path oder mit der Reply-To-Adresse hinaus. Ganz ohne Absender
+  verhalten sich beide Versionen gleich.
+- Ein unbrauchbarer Eintrag in `replyTo` entfaellt ohne Meldung.
+- Leitet die URL eines Attachments von https auf http weiter, endet der Versand
+  an Ausgang 2, und das Ziel wird nicht abgerufen.
+- Nodemailer 11 nennt den ungueltigen Absender im Fehlertext, und zwar
+  JSON-kodiert. Ein Benutzername mit Backslash (`DOMAIN\user`), der auch als
+  Absender eingetragen ist, waere dadurch ungeschwaerzt in
+  `msg.smtpEmail.error` erschienen. `sanitizeErrorMessage` schwaerzt deshalb
+  auch die kodierte Form.
+
+Unabhaengig von Nodemailer behebt 4.0.0 einen Fehler in `sanitizeErrorMessage`,
+den alle frueheren Versionen haben. Host, Benutzername und Passwort wurden
+nacheinander ersetzt. Enthielt eines davon ein anderes, blieb ein Rest stehen:
+aus `alice2026!` wurde beim Benutzernamen `alice` `[redacted]2026!`, aus
+`mailer@example.invalid` beim Host `example.invalid` `mailer@[redacted]`.
+Sichtbar wurde das nur, wenn eine Fehlermeldung, etwa eine Serverantwort, den
+Wert wiederholt. Jetzt werden alle Formen in einem Durchlauf ersetzt, die
+laengste zuerst. Weiterer Laufzeitcode ist nicht geaendert.
+
 ## Bewusst festgelegtes Verhalten
 
 Die vollstaendige Benutzerdokumentation steht in [README.md](../README.md).
@@ -498,7 +590,8 @@ Bei weiteren Aenderungen besonders erhalten:
 - Erfolgreicher Versand geht an Ausgang 1, Fehler an Ausgang 2. Akzeptiert SMTP
   nur einen Teil der Empfaenger und Nodemailer meldet Erfolg, ist dies bewusst
   ein Erfolg. Ein nachgeschalteter IMAP-Ack kann dadurch die Originalmail
-  abschliessen; abgelehnte Empfaenger stehen in `msg.smtpEmail.rejected`.
+  abschliessen; abgelehnte Empfaenger stehen in `msg.smtpEmail.rejected`, seit
+  der Vorbereitung von 4.0.0 auch Eintraege, die keine gueltige Adresse sind.
 - Jeder gestartete Send-Node prueft seinen Account ohne E-Mail-Versand. Ein
   partieller Deploy prueft nur neu gestartete Instanzen. Gleichzeitige Pruefungen
   desselben Account-Objekts werden geteilt, spaetere Starts pruefen erneut.

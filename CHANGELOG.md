@@ -1,5 +1,61 @@
 # Changelog
 
+## 4.0.0 (2026-12-27)
+
+### Breaking
+
+- An entry in `to`, `cc` or `bcc` must be one address as a whole. An entry with
+  text behind the address (`jane@example.invalid Jane`), with an address as an
+  unquoted name (`one@example.invalid <two@example.invalid>`), in quotes
+  (`"jane@example.invalid"`) or with a comment that is never closed no longer
+  receives the message. Until now Nodemailer read an address out of it. The
+  other recipients still receive the message, so the send can succeed on
+  output 1 and trigger an IMAP acknowledgement. `msg.smtpEmail.rejected` lists
+  the entry. If no recipient is left, the send fails on output 2.
+- A sender that is not a valid address fails the send on output 2, for example
+  `Forwarder` or `forwarder@example.invalid Forwarder`. Until now such a
+  message went out with an address read out of the value, with the `replyTo`
+  address as return path, or with an empty return path. Before upgrading check
+  `from` in your send nodes and the default sender of your accounts. Put a name
+  in front of the address: `Forwarder <forwarder@example.invalid>`.
+- On a send node that allows **URLs**, an attachment whose URL redirects from
+  `https` to `http` fails the message on output 2. Until now the content was
+  fetched over the unencrypted connection. Use the final URL instead.
+
+### Security
+
+- Update Nodemailer from `^10.6.11` to `^11.4.1` (GHSA-6jq5-7362-344c). With an
+  account that has a username and password, an SMTP server could block the
+  Node-RED process for seconds or longer with a single crafted reply during
+  CRAM-MD5 login. The send and the connection check at start were affected.
+  This closes the known limitation of 3.0.2, which all earlier versions of this
+  package share.
+- `msg.smtpEmail.error` could show a part of the password, the username or the
+  SMTP host. These values were redacted one after the other, so a password that
+  contains the username kept its remaining characters: for the username `alice`
+  the password `alice2026!` appeared as `[redacted]2026!`. All earlier versions
+  are affected when an error message repeats such a value. They are now redacted
+  together, the longest first.
+- Nodemailer 11 quotes an invalid sender in the error message and escapes a
+  backslash or a quote in it. A username such as `DOMAIN\user` that is used as
+  the sender is redacted in this form too.
+
+### Changed
+
+- `msg.smtpEmail.rejected` also lists entries of `to`, `cc` and `bcc` that are
+  not a valid address, as they were written. Until now they were left out
+  without a notice. The list can therefore hold text that is not an address.
+- An entry in `replyTo` that is not a valid address is left out of the message.
+  Until now an address was read out of some of these entries.
+- When no entry names a recipient, `msg.smtpEmail.error` is
+  `Can't send mail - none of the recipients is a valid address` instead of
+  `No recipients defined`.
+- A binary attachment without a filename is named `attachment-1.bin` instead of
+  `attachment-1.*`. The name of an attachment from a URL no longer contains
+  parts of the query.
+- Cookies are no longer kept when an attachment URL redirects.
+- Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain required.
+
 ## 3.0.2 (2026-12-27)
 
 ### Security
