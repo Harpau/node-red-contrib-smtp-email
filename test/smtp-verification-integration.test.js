@@ -90,6 +90,46 @@ for (const implicitTls of [false, true]) {
   });
 }
 
+// Longest time the event loop needed for one turn while the operation ran.
+async function longestBlock(operation) {
+  let longest = 0;
+  let last = performance.now();
+  const measure = () => {
+    const now = performance.now();
+    longest = Math.max(longest, now - last);
+    last = now;
+  };
+  const timer = setInterval(measure, 5);
+  try {
+    await operation();
+  } finally {
+    clearInterval(timer);
+    measure();
+  }
+  return longest;
+}
+
+// Nodemailer up to 11.1.0 read this challenge in quadratic time and blocked the
+// whole process, with 64,000 spaces for several seconds (GHSA-6jq5-7362-344c).
+// The current version needs a few milliseconds, so the limit leaves room for a
+// busy machine.
+for (const [name, operation] of [
+  ["verification", async (account) => assert.equal(await verify(account), "auth failed")],
+  ["delivery", (account) => assert.rejects(send(account), { code: "EAUTH" })],
+]) {
+  test(`a padded CRAM-MD5 challenge does not block the event loop during ${name}`, { timeout: 60000 }, async (t) => {
+    const { account, fixture } = await start(t, { cramReply: `334 ${" ".repeat(64000)}\r\r\r\n` });
+
+    const blockedMs = await longestBlock(() => operation(account));
+
+    assert.ok(blockedMs < 1000, `event loop blocked for ${Math.round(blockedMs)} ms`);
+    assert.equal(fixture.connections.length, 1);
+    assert.equal(fixture.connections[0].tls, true);
+    assert.equal(fixture.connections[0].authAttempts, 1);
+    assertNoMessage(fixture.connections[0]);
+  });
+}
+
 test("real SMTP rejects incorrect credentials over TLS", { timeout: 10000 }, async (t) => {
   const { account, fixture } = await start(t);
   account.credentials.password = "incorrect-placeholder-password";

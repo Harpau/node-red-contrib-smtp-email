@@ -38,7 +38,8 @@ function closeServer(server, sockets) {
 // mode "auth": requires AUTH PLAIN before MAIL. Login succeeds only over TLS.
 // mode "noauth": advertises no AUTH and relays without login.
 // Both reject every recipient whose address starts with "rejected".
-async function startSmtpFixture({ mode, certificate, implicitTls = false }) {
+// cramReply: offers AUTH CRAM-MD5 only and answers it with this raw line.
+async function startSmtpFixture({ mode, certificate, implicitTls = false, cramReply }) {
   const connections = [];
   const sockets = new Set();
   const secureContext = certificate && tls.createSecureContext(certificate);
@@ -103,7 +104,7 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false }) {
             socket.write("250-fixture.example.invalid\r\n250 STARTTLS\r\n");
           } else {
             socket.write(mode === "auth"
-              ? "250-fixture.example.invalid\r\n250 AUTH PLAIN\r\n"
+              ? `250-fixture.example.invalid\r\n250 AUTH ${cramReply ? "CRAM-MD5" : "PLAIN"}\r\n`
               : "250 fixture.example.invalid\r\n");
           }
         } else if (verb === "STARTTLS" && secureContext && !record.tls) {
@@ -118,6 +119,10 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false }) {
         } else if (verb === "AUTH") {
           record.authAttempts += 1;
           const [, method, value] = line.split(" ");
+          if (cramReply && method === "CRAM-MD5") {
+            socket.write(cramReply);
+            continue;
+          }
           const expected = `\0${FIXTURE_USER}\0${FIXTURE_PASS}`;
           const actual = Buffer.from(value || "", "base64").toString("utf8");
           if (mode === "auth" && record.tls && method === "PLAIN" && actual === expected) {

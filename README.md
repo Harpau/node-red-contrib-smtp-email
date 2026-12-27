@@ -163,10 +163,26 @@ At least one recipient and either text or HTML content are required. A non-empty
 fixed string is not accepted for attachments; use a message path for attachment
 arrays.
 
-Separate several recipients in `to`, `cc` or `bcc` with commas. An entry that
-holds two addresses or a second `@`, for example two addresses with only a space
-between them, names no recipient. If no recipient is left, the send fails on
-output 2.
+### Valid addresses
+
+Separate several recipients in `to`, `cc` or `bcc` with commas. Each entry must
+be one address as a whole, such as `jane@example.invalid` or
+`Jane Doe <jane@example.invalid>`. An entry is not valid if it holds:
+
+- text behind the address, such as `jane@example.invalid Jane`
+- two different addresses, such as `one@example.invalid <two@example.invalid>`,
+  or a second `@`
+- only an address in quotes, such as `"jane@example.invalid"`
+- a name without an address
+
+An address can serve as the name if it is quoted:
+`"one@example.invalid" <two@example.invalid>` goes to `two@example.invalid`.
+
+| Field | Effect of an entry that is not valid |
+| --- | --- |
+| `to`, `cc`, `bcc` | It receives nothing and is listed in `msg.smtpEmail.rejected` as it was written. The other recipients still receive the message. If none is left, the send fails on output 2. |
+| `from`, including the account's default sender | The send fails on output 2 before the node connects. |
+| `replyTo` | It is left out of the message without a notice. If no entry is left, replies go to the sender. |
 
 The top-level fields `msg.to`, `msg.cc`, `msg.bcc`, `msg.from`,
 `msg.replyTo`, `msg.subject`, `msg.payload`, `msg.html` and
@@ -229,6 +245,9 @@ URL:
 - With URL access, they can make the host request addresses that only it can
   reach and have the responses sent.
 
+A URL may redirect, but not from `https` to `http`: such a message fails on
+output 2.
+
 `data:` URIs carry their own data and need neither option. To attach a file
 without enabling file access, read it in the flow, for example with a
 `file in` node, and pass the Buffer as `content`.
@@ -279,7 +298,8 @@ SMTP acceptance is not a guarantee of final delivery. If the SMTP server accepts
 at least one recipient and Nodemailer reports a successful send, the node uses
 output 1 and increments the sent count, even if other recipients were rejected.
 Accepted recipients are listed in `msg.smtpEmail.accepted`; rejected recipients
-are listed in `msg.smtpEmail.rejected`.
+are listed in `msg.smtpEmail.rejected`. That list also holds entries that are not
+[valid addresses](#valid-addresses), which the node never offers to the server.
 
 For example, a result with `accepted: ["recipient@example.invalid"]` and
 `rejected: ["other@example.invalid"]` still uses output 1. A downstream

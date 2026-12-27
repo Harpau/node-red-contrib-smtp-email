@@ -19,7 +19,7 @@ async function startRelay(t) {
   return relay;
 }
 
-function createSendNode(relay) {
+function createSendNode(relay, config = {}) {
   let SendNode;
   const account = { host: "127.0.0.1", port: relay.port, secure: false, from: "forwarder@example.invalid" };
   const RED = {
@@ -40,7 +40,7 @@ function createSendNode(relay) {
   // No transport factory: the node creates a real Nodemailer transport.
   registerSmtpEmailSendNode(RED, { verifyAccount: async () => "connected" });
 
-  return new SendNode({ account: "smtp-account-1", toSource: "msg", toValue: "payload.to" });
+  return new SendNode({ account: "smtp-account-1", toSource: "msg", toValue: "payload.to", ...config });
 }
 
 async function send(node, to) {
@@ -65,6 +65,8 @@ function deliveredMessages(relay) {
   return relay.connections.flatMap((connection) => connection.messages);
 }
 
+const NO_VALID_RECIPIENT = "Can't send mail - none of the recipients is a valid address";
+
 // Nodemailer up to 10.6.6 read the text after the mailbox as a display name and
 // delivered to the first domain, while a check of the last "@" or of the end of
 // the address reads the second one (GHSA-2rr7-3r8j-j22f).
@@ -75,7 +77,7 @@ test("a second domain after the mailbox names no recipient", { timeout: 10000 },
   const alone = await send(node, "user@other.example @allowed.example");
 
   assert.equal(alone.output, 2);
-  assert.equal(alone.smtpEmail.error, "No recipients defined");
+  assert.equal(alone.smtpEmail.error, NO_VALID_RECIPIENT);
   assert.deepEqual(envelopeRecipients(relay), []);
   assert.deepEqual(deliveredMessages(relay), []);
 
@@ -84,6 +86,7 @@ test("a second domain after the mailbox names no recipient", { timeout: 10000 },
 
   assert.equal(mixed.output, 1);
   assert.deepEqual(mixed.smtpEmail.accepted, ["second@allowed.example"]);
+  assert.deepEqual(mixed.smtpEmail.rejected, ["user@other.example @allowed.example"]);
   assert.deepEqual(envelopeRecipients(relay), ["second@allowed.example"]);
   assert.equal(deliveredMessages(relay).length, 1);
 });
@@ -134,6 +137,7 @@ for (const [name, entry] of CRAFTED_ENTRIES) {
 
     assert.equal(mixed.output, 1);
     assert.deepEqual(mixed.smtpEmail.accepted, ["valid@allowed.example"]);
+    assert.equal(mixed.smtpEmail.rejected.length, 1);
     assert.deepEqual(envelopeRecipients(relay), ["valid@allowed.example"]);
     assert.equal(deliveredMessages(relay).length, 1);
   });
@@ -173,6 +177,65 @@ test("ordinary address forms still reach their recipients", { timeout: 10000 }, 
 
   assert.equal(result.output, 1);
   assert.deepEqual(result.smtpEmail.accepted, recipients);
+  assert.deepEqual(result.smtpEmail.rejected, []);
   assert.deepEqual(envelopeRecipients(relay), recipients);
   assert.equal(deliveredMessages(relay).length, 1);
+});
+
+// Nodemailer before 11 left such entries out without a word or read an address
+// out of them. Partial acceptance is a success, so a flow that needs every
+// recipient has to find them in msg.smtpEmail.rejected.
+test("rejected lists unusable entries next to recipients the server refused", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay, {
+    ccSource: "str",
+    ccValue: "copy@allowed.example Copy",
+    bccSource: "str",
+    bccValue: "Undisclosed",
+  });
+
+  const result = await send(node, "valid@allowed.example, rejected@allowed.example, one@a.example <two@b.example>");
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.accepted, ["valid@allowed.example"]);
+  assert.deepEqual(result.smtpEmail.rejected, [
+    "rejected@allowed.example",
+    "one@a.example <two@b.example>",
+    "copy@allowed.example Copy",
+    "Undisclosed",
+  ]);
+  assert.deepEqual(envelopeRecipients(relay), ["valid@allowed.example", "rejected@allowed.example"]);
+  assert.equal(deliveredMessages(relay).length, 1);
+});
+
+// Nodemailer before 11 sent these with an address read out of the value, or with
+// the Reply-To address or nothing as the return path.
+test("an invalid sender fails before the node connects", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+
+  for (const from of ["Forwarder", "forwarder@example.invalid Forwarder", "one@a.example <two@b.example>"]) {
+    const node = createSendNode(relay, {
+      fromSource: "str",
+      fromValue: from,
+      replyToSource: "str",
+      replyToValue: "reply@example.invalid",
+    });
+    const result = await send(node, "valid@allowed.example");
+
+    assert.equal(result.output, 2);
+    assert.equal(result.smtpEmail.error, `Invalid sender "${from}"`);
+  }
+
+  assert.equal(relay.connections.length, 0);
+});
+
+test("an unusable Reply-To is left out and does not fail the send", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay, { replyToSource: "str", replyToValue: "one@a.example <two@b.example>" });
+
+  const result = await send(node, "valid@allowed.example");
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.rejected, []);
+  assert.doesNotMatch(deliveredMessages(relay)[0], /^Reply-To:/im);
 });

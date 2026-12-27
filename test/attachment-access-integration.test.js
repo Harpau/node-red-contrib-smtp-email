@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
+const https = require("node:https");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,6 +11,7 @@ const test = require("node:test");
 
 const { createSmtpTransport } = require("../lib/smtp-transport");
 const registerSmtpEmailSendNode = require("../nodes/smtp-email-send");
+const { createTestCertificate } = require("../scripts/practice-test/tls-material");
 
 // These tests use the real Nodemailer against in-process fixtures bound to the
 // loopback interface. Nothing leaves the machine and no account is involved.
@@ -102,10 +104,10 @@ async function startSmtpSink(t) {
 
 // Stands in for an internal service that only the Node-RED host can reach.
 // With redirectTo it answers every request with a redirect to that URL.
-async function startHttpFixture(t, { redirectTo } = {}) {
+async function startHttpFixture(t, { redirectTo, certificate } = {}) {
   const sockets = new Set();
   const web = { requests: [] };
-  const server = http.createServer((request, response) => {
+  const server = (certificate ? https : http).createServer({ ...certificate }, (request, response) => {
     web.requests.push({ url: request.url, probe: request.headers["x-probe"] });
 
     if (redirectTo) {
@@ -123,7 +125,7 @@ async function startHttpFixture(t, { redirectTo } = {}) {
     socket.on("close", () => sockets.delete(socket));
   });
   t.after(() => closeServer(server, sockets));
-  web.url = `http://127.0.0.1:${await listen(server)}`;
+  web.url = `${certificate ? "https" : "http"}://127.0.0.1:${await listen(server)}`;
 
   return web;
 }
@@ -313,6 +315,28 @@ test("a URL attachment keeps its request headers from the origin it is redirecte
   assert.deepEqual(entry.requests, [{ url: "/report", probe: "from-attachment" }]);
   assert.deepEqual(web.requests, [{ url: "/moved", probe: undefined }]);
   assert.equal(carries(sink, URL_BODY), true);
+});
+
+// Nodemailer up to 11.0.2 followed such a redirect, so anyone on the network path
+// could replace the attachment.
+test("a URL attachment is not fetched over http after a redirect from https", { timeout: 10000 }, async (t) => {
+  const { sink, web, account } = await startFixtures(t);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "smtp-email-https-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const certificate = createTestCertificate(directory);
+  const entry = await startHttpFixture(t, { redirectTo: `${web.url}/moved`, certificate });
+  const node = createSendNode(account, { allowUrlAccess: true });
+  // Trust the fixture certificate for this request only. Validation stays on.
+  const request = https.request;
+  t.mock.method(https, "request", (options, ...rest) => request({ ...options, ca: certificate.cert }, ...rest));
+
+  const result = await send(node, [{ href: `${entry.url}/report` }]);
+
+  assert.equal(result.output, 2);
+  assert.match(result.error, /^Refused a redirect from https to http:/);
+  assert.equal(entry.requests.length, 1);
+  assert.deepEqual(web.requests, []);
+  assert.deepEqual(sink.messages, []);
 });
 
 test("attachment values that can end the process inside Nodemailer fail on output 2", { timeout: 10000 }, async (t) => {
