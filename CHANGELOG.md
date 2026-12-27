@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.0.2 (2026-12-27)
+
+### Security
+
+- Update Nodemailer from `^10.6.7` to `^10.6.11` (GHSA-ppgq-hq5v-jvjg,
+  GHSA-88gx-fmgj-xx9h, GHSA-x4pp-6hmm-9gm8, GHSA-wwx8-gmvg-m95h,
+  GHSA-f2c2-38w6-2hm2). With Nodemailer up to 10.6.10 a crafted address in
+  `to`, `cc` or `bcc` could still be delivered to a different domain than a
+  check of that address expects. `<user@other.example(@allowed.example` and
+  `Name <user@other.example> <second@allowed.example>` went to
+  `user@other.example`. `user@allowed.example"".other.example` went to
+  `user@allowed.example.other.example`. Recipient fields may be read from
+  `msg` paths, including headers of received email, so this matters for flows
+  that check such a value, for example its domain, before it reaches the send
+  node. A fixed recipient in the node configuration is not affected.
+- Known limitation: with an account that has a username and password, an SMTP
+  server can block the Node-RED process for seconds or longer with a single
+  crafted reply during CRAM-MD5 login (GHSA-6jq5-7362-344c). The send and the
+  connection check at start are affected, also in earlier versions of this
+  package. Nodemailer fixes this only in 11.2.0, a new major version that this
+  release does not include. Until then use accounts with a login only for SMTP
+  servers you trust, and keep certificate validation enabled.
+
+### Changed
+
+- An entry in `to`, `cc` or `bcc` that holds two different addresses, such as
+  `Name <a@one.example> <b@two.example>`, or a second `@`, such as
+  `a@one.example@two.example`, now names no recipient. Until now the message
+  went to one of the two domains. Other entries of the field still receive the
+  message. When no recipient is left, the send fails on output 2 with
+  `No recipients defined`.
+- No runtime code of this package changed. Node.js `>=22.0.0` and Node-RED
+  `>=4.0.0` remain required.
+
 ## 3.0.1 (2026-12-14)
 
 ### Security

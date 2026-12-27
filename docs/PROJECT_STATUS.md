@@ -7,6 +7,74 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung 3.0.2 (nicht veroeffentlicht)
+
+Stand **27. Dezember 2026**: Version 3.0.2 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 3.0.1. Dieser Abschnitt haelt die
+Pruefergebnisse der Vorbereitung fest. Nach der Veroeffentlichung ersetzt ihn
+der bestaetigte Release-Stand im naechsten Abschnitt.
+
+3.0.2 bringt eine Aenderung: Nodemailer `^10.6.11` statt `^10.6.7` wegen fuenf
+Advisories zum Adressparser; siehe
+[Warum es die Patchreleases gibt](#warum-es-die-patchreleases-gibt). Eigener
+Laufzeitcode ist unveraendert. Die README nennt neu, dass auch ein Eintrag mit
+zwei Adressen oder einem zweiten `@` keinen Empfaenger nennt.
+
+**Bekannte offene Luecke:** GHSA-6jq5-7362-344c (mittlere Schwere, 25. Dezember
+2026) ist erst ab Nodemailer 11.2.0 behoben und betrifft auch 10.6.11. Ein
+SMTP-Server, an dem sich ein Konto mit Zugangsdaten anmeldet, kann mit einer
+einzigen praeparierten CRAM-MD5-Antwort den ganzen Node-RED-Prozess blockieren.
+Mit dem Transportcode dieses Pakets ueber TLS nachgestellt, bei Startpruefung
+und Versand: 64.000 Leerzeichen blockierten mit 10.6.11 gut 4 Sekunden, die
+doppelte Laenge jeweils etwa die vierfache Zeit; mit 11.4.1 keine messbare
+Blockade. Das Changelog nennt die Luecke. Sie zu schliessen erfordert den
+Wechsel auf Nodemailer 11, der Verhalten aendert (zum Beispiel scheitert ein
+ungueltiger Absender) und deshalb nicht in diesem Patchrelease steckt. Der
+offene Dependabot-Pull-Request 20 schlaegt 11.1.0 vor; diese Version enthaelt
+die Korrektur noch nicht. Sobald das Advisory in der GitHub Advisory Database
+steht, wird `npm audit` in der CI fuer 10.6.11 voraussichtlich fehlschlagen.
+
+Die uebrigen Advisories, die erst in 11.x behoben sind, treffen dieses Paket
+nach Durchsicht nicht: Es uebergibt weder `service` (GHSA-66j7-cqp9-q65m) noch
+eine Verbindungs-URL (GHSA-7pv9-32cg-2c45, GHSA-hx48-g5f7-gf47), lehnt `tls` in
+Attachments ab (GHSA-3p5m-c923-8vwg) und setzt die Zugriffssperren am Transport
+(GHSA-cmwp-c7pw-77gh). GHSA-vjpc-3v99-w874 betrifft nur 11.0.0 bis 11.4.0.
+
+Am 27. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS,
+im Arbeitsbaum vor dem Commit:
+
+- `npm install`, `npm test`: **134 Tests** mit Nodemailer 10.6.11. Neu sind elf
+  Tests in `test/recipient-address-integration.test.js`: zehn mit
+  praeparierten Adressen, einer mit ueblichen Schreibweisen. Mit Nodemailer
+  10.6.7 schlugen genau die zehn fehl. Mit 11.4.1 bestanden 133; der
+  aeltere Test zum zweiten `@` scheitert dort, weil er die Fehlermeldung
+  `No recipients defined` erwartet, deren Text 11.x geaendert hat.
+- `npm audit`: keine bekannten Sicherheitsluecken, weder fuer 10.6.11 noch fuer
+  das betroffene 10.6.7. `npm outdated` nennt 11.4.1 als `latest`; der Bereich
+  schliesst 11.x aus, die Scorecard-Regel D03 wird deshalb warnen.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 3.0.1; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-3.0.2.tgz`, 20.376 Bytes, `shasum`
+  `d2b8a7e78a279458e375c38b2d06bf1ab9675e13`, `integrity`
+  `sha512-DpBI6TAwVyb/0zsar6TdM5lZ0zolmm4qLCbRxCyrTvNs/xoGYETVDaHJTdCpYA/74hrNXi3iWowdgllhWfOlOw==`.
+  Das Changelog nennt als Datum den 27. Dezember 2026 und gehoert zum
+  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **19 Szenarien** mit 170 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 10.6.11**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`. Alle Testdienste wurden beendet, die temporaeren
+  Verzeichnisse entfernt.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung. Die CI
+lief fuer diesen Stand noch nicht; sie laeuft erst mit einem Push oder Pull
+Request. Die neuen Adressfaelle deckt `npm test` fuer `to` ab, kein Szenario
+des Praxistests; `cc` und `bcc` wurden nicht eigens geprueft. Fuer
+GHSA-6jq5-7362-344c gibt es keinen Test im Repository. Der Kontrolllauf
+`--control` und die Editor-Pruefung im Browser wurden nicht wiederholt:
+Praxistest-Kommando und Editor-Dateien sind gegenueber 3.0.1 unveraendert.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -384,6 +452,28 @@ Bereich `^10.6.5` von 3.0.0 erlaubte 10.6.7 bereits, erzwang es aber nicht.
   10.6.7 erschien gut 13 Stunden spaeter. Gefunden haben es wieder die
   Abfragen aus [RELEASING.md](RELEASING.md), Abschnitt 2, diesmal bei einer
   Statusanalyse ohne Release-Anlass.
+
+Version 3.0.2 (vorbereitet am 27. Dezember 2026, siehe
+[Vorbereitung 3.0.2](#vorbereitung-302-nicht-veroeffentlicht)) hebt den Bereich
+auf `^10.6.11` und das Lockfile auf 10.6.11, wegen fuenf Advisories zum
+Adressparser, erschienen zwischen dem 19. und 22. Dezember 2026:
+GHSA-ppgq-hq5v-jvjg und GHSA-88gx-fmgj-xx9h (hohe Schwere),
+GHSA-x4pp-6hmm-9gm8, GHSA-wwx8-gmvg-m95h und GHSA-f2c2-38w6-2hm2 (mittlere
+Schwere). Erst 10.6.11 behebt alle fuenf. Der Bereich `^10.6.7` von 3.0.1
+erlaubt 10.6.11 bereits, erzwingt es aber nicht.
+
+- Es ist dieselbe Fehlerart wie bei 3.0.1 mit weiteren Schreibweisen. Mit dem
+  Send-Node nachgestellt: Mit 10.6.7 ging
+  `<user@other.example(@allowed.example` an `user@other.example`. Mit 10.6.11
+  nennt der Eintrag keinen Empfaenger. Ausnutzbar ist das nur, wenn der
+  Empfaenger aus fremden Daten stammt.
+- Verhaltensaenderung: Ein Eintrag mit zwei verschiedenen Adressen oder einem
+  zweiten `@` (`a@one.example@two.example`) nennt keinen Empfaenger mehr;
+  bisher ging die Nachricht an eine der beiden Domains.
+- `npm audit` meldete am 27. Dezember 2026 fuer 10.6.7 nichts, und GitHub zeigte
+  keinen Dependabot-Alert. Der Dependabot-Lauf vom 20. Dezember 2026 liess
+  10.6.8 wegen seiner Wartefrist aus. Gefunden haben es wieder die Abfragen
+  aus [RELEASING.md](RELEASING.md), Abschnitt 2.
 
 ## Bewusst festgelegtes Verhalten
 
