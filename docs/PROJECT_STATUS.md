@@ -7,6 +7,52 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+
+Stand **28. Dezember 2026**, Branch `claude/forwarding-sender-and-attachments`:
+drei Befunde der Revision zum Weiterleiten empfangener Mails. Die ersten beiden
+wurden mit dem Code von 4.1.0 nachgestellt, der dritte in Node-RED.
+
+- **Antworten an den Originalabsender:** Liefert die Standardbelegung von
+  `replyTo` keine Adresse, verwendet der Node `msg.email.from`. Bisher stand der
+  Originalabsender nirgends in der weitergeleiteten Mail, wenn das Original kein
+  Reply-To hatte. Das gilt auch fuer gespeicherte Nodes mit dem Standardpfad.
+  Jede andere Einstellung, auch ein leeres Feld, gilt wie konfiguriert.
+- **Mails nur mit Attachment** werden versendet, statt mit
+  `No email content to send` abzubrechen. Sie erhalten einen leeren Textteil.
+  Ohne ihn macht Nodemailer 11.4.1 ein einzelnes Attachment zur Nachricht
+  selbst: `headers` des Eintrags fuegten im Versuch Empfaenger hinzu, `raw`
+  ersetzte die ganze Mail. 4.1.0 ist davon nicht betroffen, weil dort immer ein
+  Text- oder HTML-Teil vorhanden ist.
+- **Complete- und Catch-Node:** Ein `complete`-Node loest auch nach einem
+  Fehlversand aus und traegt dann das gueltige Ack-Token; ein `catch`-Node
+  meldet nichts. Das Verhalten ist unveraendert und jetzt in README und Hilfe
+  beschrieben, mit der Warnung vor `imap email ack` hinter einem `complete`-Node.
+
+Entscheidung des Anwenders vom 28. Dezember 2026: Die naechste Version wird
+**4.2.0**. `package.json` steht noch auf 4.1.0, das Changelog fuehrt die
+Aenderungen unter **Unreleased**.
+
+Am 28. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
+Arbeitsbaum vor dem Commit:
+
+- `npm install`, `npm test`: **168 Tests**, davon 7 neu. Mit dem alten
+  `lib/mail-options.js` schlagen fuenf der neuen fehl; die uebrigen zwei sichern,
+  wann kein Reply-To gesetzt wird. Ohne den leeren Textteil schlagen drei fehl.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm run pack:check`:
+  12 Paketdateien wie bei 4.1.0. `git diff --check` ohne Befund.
+- [Praxistest-Kommando](#praxistest-kommando): alle **22 Szenarien** mit 201
+  Einzelpruefungen bestanden, unter **Node-RED 5.0.12** und **4.1.20**.
+- Eine Mail, deren einziger Inhalt ein PDF ist, wurde mit dem Mailparser des
+  IMAP-Pakets gelesen, verarbeitet und wieder gelesen: Das PDF kam bytegleich
+  an, Kopfzeilen des Originals wurden nicht uebernommen.
+- Das lokale Testpaket `4.2.0-test.1` liess sich in einem isolierten Node-RED
+  5.0.12 ueber die Schnittstelle des Palette-Managers ueber 4.1.0 hochladen und
+  lief nach dem Neustart.
+
+Grenzen: Die CI lief fuer diesen Stand noch nicht. Echte Mailanbieter,
+Mailprogramme und die Oberflaeche des Palette-Managers wurden nicht geprueft.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -1139,6 +1185,16 @@ Seit der Vorbereitung von 4.1.0 sind es 20 Szenarien mit 185 Einzelpruefungen:
 20. Adressobjekte in `to`, `cc` ueber einen Pfad mit Klammern: alle Empfaenger
     stehen im Envelope. Ein Objekt ohne `address` und ein Attachment ohne Inhalt
     enden an Ausgang 2 mit erhaltenem Ack-Token und ohne SMTP-Verbindung.
+
+Nach 4.1.0 kamen zwei dazu; zusammen sind es 22 Szenarien mit 201
+Einzelpruefungen:
+
+21. Mail nur mit Attachment und ohne Reply-To: Zustellung als `multipart/mixed`,
+    Reply-To nennt den Originalabsender, From bleibt der des Kontos. Ein
+    vorhandenes Reply-To bleibt erhalten.
+22. `complete`-Node und `catch`-Node am Send-Node: `complete` loest nach Erfolg
+    und nach Fehlversand aus, `msg.smtpEmail.error` unterscheidet beides;
+    `catch` meldet nichts.
 
 Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
 `127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am

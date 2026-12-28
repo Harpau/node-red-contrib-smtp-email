@@ -246,7 +246,10 @@ test("smtp send editor offers file and URL access for attachments switched off",
 
   const helpSource = htmlSource.split('data-help-name="smtp-email send">')[1];
 
-  for (const text of ["<code>path</code>", "<code>href</code>", "<b>Files</b>", "<b>URLs</b>", "off by default"]) {
+  for (const text of [
+    "<code>path</code>", "<code>href</code>", "<b>Files</b>", "<b>URLs</b>", "off by default",
+    "<code>msg.email.from</code>", "<code>complete</code> node also triggers after a failed send",
+  ]) {
     assert.ok(helpSource.includes(text), `node help must mention ${text}`);
   }
 });

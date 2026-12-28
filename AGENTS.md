@@ -103,6 +103,10 @@ Die Standardbelegung fuer Inhalt, Betreff, Reply-To und Attachments entspricht d
 
 Wenn `from` leer bleibt, wird die Default-Absenderadresse des SMTP-Accounts verwendet.
 
+Liefert die Standardbelegung von `replyTo` keine Adresse, verwendet der Node `msg.email.from`, damit Antworten auf eine weitergeleitete Mail den Originalabsender erreichen. Das gilt nur fuer den Standardpfad `msg.email.header.reply-to`; jede andere Einstellung, auch ein leeres Feld, gilt wie konfiguriert.
+
+Ein Versand braucht einen Empfaenger und mindestens Text, HTML oder ein Attachment. Hat eine Mail nur Attachments, erhaelt sie einen leeren Textteil: Sonst macht Nodemailer ein einzelnes Attachment zur Nachricht selbst, und dessen `headers` oder `raw` koennten Empfaenger hinzufuegen oder die Mail ersetzen.
+
 Adressfelder nehmen Strings, Objekte mit `address` und optionalem `name` sowie Listen davon an. Ein Wert in `to`, `cc`, `bcc` oder `from`, der keine Adresse tragen kann, muss mit einer klaren Fehlermeldung abbrechen und darf nicht still entfallen. `msg`-Pfade duerfen Klammern enthalten (`payload.to[0]`).
 
 `attachments` darf per `msg`-Pfad auf ein Array zeigen. Ein nicht-leerer fester String ist fuer Attachments nicht zulaessig und muss mit einer klaren Fehlermeldung abbrechen.
@@ -191,6 +195,7 @@ Bei fehlgeschlagenem Versand darf die Message nicht versehentlich an den Ack-Pfa
 - Bei erfolgreichem Versand wird die urspruengliche Message an Ausgang 1 weitergegeben.
 - Bei fehlgeschlagenem Versand wird die Message an Ausgang 2 weitergegeben oder per Node-RED-Fehlerbehandlung gemeldet.
 - Der Fehlerpfad darf nicht versehentlich einen nachgeschalteten `imap email ack` Node triggern.
+- Ein `complete`-Node loest auch nach einem Fehlversand aus, ein `catch`-Node nicht. README.md und die Hilfe warnen davor; die Dokumentation bei Aenderungen an `done()` anpassen.
 
 ## Sicherheitsregeln
 
@@ -238,7 +243,8 @@ Tests muessen insbesondere abdecken:
 - Fehlerpfad ohne versehentliches Ack
 - Attachments
 - Typpruefung der Attachment-Eintraege sowie gesperrter und freigegebener Datei- und URL-Zugriff, auch mit echtem Nodemailer gegen lokale Fixtures
-- CC, BCC und Reply-To
+- CC, BCC und Reply-To, auch der Rueckfall auf den Originalabsender
+- Mails nur mit Attachment; ein Attachment darf dabei weder Empfaenger noch Kopfzeilen der Mail bestimmen
 - TLS- und Anmeldepflicht fuer Konten mit Zugangsdaten in Startpruefung und Versand, auch mit echtem Nodemailer gegen lokale Testserver
 - keine Zugangsdaten in Fehlern oder Logs
 

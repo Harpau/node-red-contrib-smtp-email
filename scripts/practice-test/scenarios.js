@@ -2,10 +2,10 @@
 
 // Scenario catalogue of the Node-RED practice test. Scenarios 1 to 13 follow
 // the list in docs/PROJECT_STATUS.md; 14 and 15 are regression cases added for
-// release 1.0.3, 16 to 19 cover the attachment checks of release 2.0.0. They
-// run in this order against one runtime and build on each other: later ones
-// rely on the flow, the stored credentials and the send counters left by
-// earlier ones.
+// release 1.0.3, 16 to 19 cover the attachment checks of release 2.0.0, 20 to
+// 22 forwarding cases added later. They run in this order against one runtime
+// and build on each other: later ones rely on the flow, the stored credentials
+// and the send counters left by earlier ones.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -26,6 +26,10 @@ const IDS = Object.freeze({
   fn: "a1b2c3d4e5f60005",
   dbg1: "a1b2c3d4e5f60006",
   dbg2: "a1b2c3d4e5f60007",
+  complete: "a1b2c3d4e5f60008",
+  catch: "a1b2c3d4e5f60009",
+  dbgComplete: "a1b2c3d4e5f6000a",
+  dbgCatch: "a1b2c3d4e5f6000b",
   inj: Object.freeze({
     partial: "a1b2c3d4e5f60011",
     rejectall: "a1b2c3d4e5f60012",
@@ -42,6 +46,7 @@ const IDS = Object.freeze({
     addrobject: "a1b2c3d4e5f6001d",
     addrbad: "a1b2c3d4e5f6001e",
     attmissing: "a1b2c3d4e5f6001f",
+    scan: "a1b2c3d4e5f60020",
   }),
 });
 const BOTH = Object.freeze([IDS.sendA, IDS.sendB]);
@@ -100,8 +105,11 @@ function listFiles(dir, base = dir) {
 // messages and one debug node per output. Omitting `credentials` leaves the
 // stored credentials untouched; posting them restarts every user of the account.
 // Without `sendAAccess` both send nodes carry no access settings, like nodes
-// saved before release 2.0.0.
-function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B", sendAAccess = {} }) {
+// saved before release 2.0.0. `observers` adds a complete and a catch node for
+// send A, each with its own debug node.
+function buildFlows({
+  acctPort, secure = false, credentials, sendBName = "send B", sendAAccess = {}, observers = false,
+}) {
   const account = {
     id: IDS.acct,
     type: "smtp-email account",
@@ -181,6 +189,12 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     "  };",
     "} else if (kind === 'addrbad') {",
     "  msg.recipients = { to: 'accepted@example.invalid', copies: [{ email: 'copy@example.invalid' }] };",
+    "} else if (kind === 'scan') {",
+    "  msg.recipients = { to: 'accepted@example.invalid' };",
+    "  msg.email = {",
+    "    topic: 'Practice scan', text: '', from: '\"Scanner, Office\" <scanner@example.invalid>', header: {},",
+    "    attachments: [{ filename: 'scan.pdf', contentType: 'application/pdf', content: Buffer.from('scan body') }],",
+    "  };",
     "} else if (kind === 'hostile') {",
     "  msg.recipients = { to: 'accepted@example.invalid' };",
     "  msg.email.attachments = JSON.parse('[{\"filename\":\"a.txt\",\"contentTransferEncoding\":{\"toString\":1},\"content\":\"a\"}]');",
@@ -229,6 +243,19 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     wires: [],
   });
 
+  const observerNodes = [
+    {
+      id: IDS.complete, type: "complete", z: IDS.tab, name: "completed", scope: [IDS.sendA], uncaught: false,
+      x: 560, y: 320, wires: [[IDS.dbgComplete]],
+    },
+    {
+      id: IDS.catch, type: "catch", z: IDS.tab, name: "caught", scope: [IDS.sendA], uncaught: false,
+      x: 560, y: 380, wires: [[IDS.dbgCatch]],
+    },
+    debugNode(IDS.dbgComplete, "complete", 320),
+    debugNode(IDS.dbgCatch, "catch", 380),
+  ];
+
   return [
     { id: IDS.tab, type: "tab", label: "Practice", disabled: false, info: "" },
     account,
@@ -253,6 +280,7 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     sendNode(IDS.sendB, sendBName, 220),
     debugNode(IDS.dbg1, "out1", 100),
     debugNode(IDS.dbg2, "out2", 160),
+    ...(observers ? observerNodes : []),
   ];
 }
 
@@ -1033,6 +1061,61 @@ async function addressObjectsAndMissingContent(ctx) {
     probe.lastStatus(mark, IDS.sendA) === "sent 1, failed 2", probe.statusTexts(mark, IDS.sendA));
 }
 
+async function scannedEmailWithoutReplyTo(ctx) {
+  const { probe, report: { scenario, check } } = ctx;
+  scenario(21, "Zusatz nach 4.1.0: Mail nur mit Anhang und ohne Reply-To");
+  await deployAccess(ctx, {}, "Standardbelegung");
+  const mark = probe.mark();
+
+  const sent = await sendAttachment(ctx, "scan");
+  const headers = sent.delivered.split(/\r?\n\r?\n/)[0];
+  check("scan: genau eine Ausgangsnachricht, an Ausgang 1", sent.output === 1, { names: sent.names, error: sent.error });
+  check("scan: Reply-To nennt den Originalabsender, From bleibt der des Kontos",
+    /^Reply-To: "Scanner, Office" <scanner@example\.invalid>\r?$/m.test(headers)
+      && /^From: sender@example\.invalid\r?$/m.test(headers), headers);
+  check("scan: Anhang als Teil einer multipart/mixed-Nachricht zugestellt",
+    /^Content-Type: multipart\/mixed;/m.test(headers) && /filename=scan\.pdf/.test(sent.delivered)
+      && carries(sent.delivered, "scan body"), sent.delivered.slice(0, 600));
+  check("scan: Ack-Token erhalten", sent.ackToken === "practice-ack-token-scan", sent.ackToken);
+
+  const plain = await sendAttachment(ctx, "plain");
+  check("plain: vorhandenes Reply-To bleibt erhalten",
+    plain.output === 1 && /^Reply-To: Reply Person <reply@example\.invalid>\r?$/m.test(plain.delivered),
+    plain.delivered.split("\r\n\r\n")[0]);
+  check("Status von send A: sent 2",
+    probe.lastStatus(mark, IDS.sendA) === "sent 2", probe.statusTexts(mark, IDS.sendA));
+}
+
+// README.md and the node help warn about this, so it has to stay true.
+async function completeAndCatchNodes({ probe, report: { scenario, check }, fixtures }) {
+  scenario(22, "Zusatz nach 4.1.0: Complete-Node loest auch bei Fehlversand aus, Catch-Node nicht");
+  await probe.deploy(buildFlows({
+    acctPort: fixtures.auth.port, sendBName: "send B renamed", observers: true,
+  }), "nodes");
+  await settle();
+
+  for (const [kind, output] of [["plain", IDS.dbg1], ["attbad", IDS.dbg2]]) {
+    const mark = probe.mark();
+    await probe.inject(kind);
+    await waitUntil(() => probe.debugSince(mark).length >= 2, 15000);
+    await settle();
+    const debug = probe.debugSince(mark);
+    const byNode = (id) => debug.filter((entry) => entry.nodeId === id);
+    const names = debug.map((entry) => entry.name);
+    const [completed] = byNode(IDS.dbgComplete);
+    const smtp = (completed && completed.msg && completed.msg.smtpEmail) || {};
+
+    check(`${kind}: eine Nachricht am erwarteten Ausgang und eine vom Complete-Node`,
+      debug.length === 2 && byNode(output).length === 1 && byNode(IDS.dbgComplete).length === 1, names);
+    check(`${kind}: der Catch-Node meldet nichts`, byNode(IDS.dbgCatch).length === 0, names);
+    check(`${kind}: msg.smtpEmail am Complete-Node unterscheidet Erfolg und Fehler`,
+      kind === "plain" ? Boolean(smtp.messageId) && smtp.error === undefined
+        : smtp.error === "Attachment 2 must be an object" && smtp.messageId === undefined, smtp);
+    check(`${kind}: Ack-Token liegt auch am Complete-Node an`,
+      Boolean(completed) && completed.msg.imap.ackToken === `practice-ack-token-${kind}`, completed);
+  }
+}
+
 const SCENARIOS = [
   restartSharesOneProbe,
   editorAndRegistry,
@@ -1054,6 +1137,8 @@ const SCENARIOS = [
   urlAccessEnabled,
   malformedEntryAndClosedAgain,
   addressObjectsAndMissingContent,
+  scannedEmailWithoutReplyTo,
+  completeAndCatchNodes,
 ];
 
 // ctx: { runtime, probe, report, fixtures: { auth, relay, silent, web }, hostFile,

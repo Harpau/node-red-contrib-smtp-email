@@ -387,20 +387,67 @@ test("buildMailOptions rejects msg paths it cannot read", () => {
   }
 });
 
+function buildReplyTo({ header = {}, from, ...config } = {}) {
+  return buildMailOptions({
+    msg: { email: { from, text: "IMAP text", header }, other: {} },
+    account: { from: "forwarder@example.invalid" },
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid", ...config },
+  }).replyTo;
+}
+
 test("buildMailOptions omits unusable reply-to objects", () => {
-  const msg = createImapMessage();
-  msg.email.header["reply-to"] = { value: "not a supported address shape" };
+  assert.equal(buildReplyTo({ header: { "reply-to": { value: "not a supported address shape" } } }), undefined);
+});
 
-  const mailOptions = buildMailOptions({
-    msg,
-    account: {},
-    fieldConfig: {
-      toSource: "str",
-      toValue: "new-recipient@example.invalid",
-    },
+test("buildMailOptions replies to the original sender when the email has no reply-to", () => {
+  const from = '"Doe, Jane" <jane@example.invalid>';
+
+  for (const header of [
+    undefined,
+    {},
+    { "reply-to": "" },
+    { "reply-to": [] },
+    // What the mail parser makes of an empty header, and a value without address.
+    { "reply-to": { value: [], html: "", text: "" } },
+    { "reply-to": { value: "not a supported address shape" } },
+  ]) {
+    assert.equal(buildReplyTo({ header, from }), from, JSON.stringify(header));
+  }
+
+  assert.equal(buildReplyTo({ from, replyToSource: "msg", replyToValue: "msg.email.header.reply-to" }), from);
+  assert.deepEqual(
+    buildReplyTo({ from: { name: "Jane", address: "jane@example.invalid" } }),
+    { name: "Jane", address: "jane@example.invalid" },
+  );
+  assert.equal(buildReplyTo({ header: { "reply-to": "reply@example.invalid" }, from }), "reply@example.invalid");
+});
+
+test("buildMailOptions sets no reply-to when there is no usable sender", () => {
+  for (const from of [undefined, "", null, 42, {}, []]) {
+    assert.equal(buildReplyTo({ from }), undefined, JSON.stringify(from));
+  }
+
+  const { replyTo } = buildMailOptions({
+    msg: { text: "Text" },
+    account: { from: "forwarder@example.invalid" },
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid", textValue: "text" },
   });
+  assert.equal(replyTo, undefined);
+});
 
-  assert.equal(mailOptions.replyTo, undefined);
+test("buildMailOptions takes any other reply-to setting as configured", () => {
+  const from = "Original Sender <original-sender@example.invalid>";
+
+  for (const config of [
+    { replyToSource: "str", replyToValue: "" },
+    { replyToSource: "msg", replyToValue: "" },
+    { replyToSource: "msg", replyToValue: "other.replyTo" },
+    // A fixed string that merely looks like the default path.
+    { replyToSource: "str", replyToValue: "email.header.reply-to" },
+  ]) {
+    const expected = config.replyToSource === "str" && config.replyToValue ? config.replyToValue : undefined;
+    assert.equal(buildReplyTo({ from, ...config }), expected, JSON.stringify(config));
+  }
 });
 
 test("buildMailOptions rejects unsafe msg paths", () => {
@@ -417,7 +464,33 @@ test("buildMailOptions rejects unsafe msg paths", () => {
   );
 });
 
-test("buildMailOptions requires recipient and text or html content", () => {
+test("buildMailOptions sends attachments without a text or html body", () => {
+  const build = (email) => buildMailOptions({
+    msg: { email },
+    account: { from: "forwarder@example.invalid" },
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
+  });
+  const attachments = [{ filename: "scan.pdf", content: Buffer.from("scan") }];
+
+  for (const email of [{ attachments }, { text: "", html: undefined, attachments }]) {
+    const mailOptions = build(email);
+
+    assert.equal(mailOptions.attachments.length, 1);
+    // An empty Buffer, not an empty string: see the integration test.
+    assert.deepEqual(mailOptions.text, Buffer.alloc(0));
+    assert.equal(mailOptions.html, undefined);
+  }
+
+  assert.equal(build({ html: "<p>Body</p>", attachments }).text, undefined);
+
+  for (const email of [{}, { text: "" }, { attachments: [] }, { attachments: "" }]) {
+    assert.throws(() => build(email), /^Error: No email content to send$/, JSON.stringify(email));
+  }
+
+  assert.throws(() => build({ attachments: [{ filename: "scan.pdf" }] }), /Attachment 1: content is missing/);
+});
+
+test("buildMailOptions requires recipient and some content", () => {
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),

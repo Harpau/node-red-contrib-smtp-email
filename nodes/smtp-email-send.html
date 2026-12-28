@@ -150,6 +150,8 @@
   <p>Sends email through a configured <code>smtp email account</code>.</p>
   <p>Each outgoing email field can read from a <code>msg</code> path or from a fixed string. Paths can use brackets, such as <code>payload.to[0]</code> or <code>payload["mail address"]</code>.</p>
   <p>For messages from <code>imap email in</code>, defaults read subject, bodies and attachments from <code>msg.email</code>. Recipient fields are empty by default to avoid sending to original recipients by accident.</p>
+  <p>With the default <b>Reply-To</b> path <code>email.header.reply-to</code>, replies go to the sender in <code>msg.email.from</code> if the email has no Reply-To header. Any other setting is used as it is. Clear the value to send without a Reply-To header.</p>
+  <p>A message needs a recipient and at least one of text, HTML and attachments. Otherwise it fails on output 2.</p>
   <p>Fixed string attachments are not interpreted; leave the field empty or read attachments from a <code>msg</code> path.</p>
   <p>Separate several recipients with commas. Each entry must be one address as a whole, such as <code>jane@example.invalid</code> or <code>Jane Doe &lt;jane@example.invalid&gt;</code>. Other entries receive nothing and are listed in <code>msg.smtpEmail.rejected</code>. A <code>msg</code> path can also lead to an object with <code>address</code> and an optional <code>name</code>, or to a list of strings and such objects. Any other value in <code>to</code>, <code>cc</code>, <code>bcc</code> or <code>from</code> fails the message on output 2. A sender that is not a valid address fails the message on output 2.</p>
   <p>Output 1 is reserved for successful sends. Output 2 is reserved for failed sends.</p>
@@ -174,4 +176,5 @@
   <h3>Delivery and IMAP forwarding</h3>
   <p>If SMTP accepts at least one recipient and reports a successful send, output 1 is used even when other recipients are rejected. Inspect <code>msg.smtpEmail.accepted</code> and <code>msg.smtpEmail.rejected</code> for the result. SMTP acceptance does not guarantee final delivery.</p>
   <p>The original message and <code>msg.imap.ackToken</code> are preserved. A downstream <code>imap email ack</code> on output 1 may intentionally delete, move or flag the original email after partial recipient acceptance. Output 2 must not be wired to that acknowledgement path.</p>
+  <p>A <code>complete</code> node also triggers after a failed send. Do not place <code>imap email ack</code> behind it, or emails that were never sent can be deleted. After a failed send <code>msg.smtpEmail.error</code> is set. A <code>catch</code> node does not receive failed sends; use output 2.</p>
 </script>

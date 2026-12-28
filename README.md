@@ -156,15 +156,27 @@ Default field mapping:
 | `cc` | `string` | empty | optional |
 | `bcc` | `string` | empty | optional |
 | `from` | `string` | empty | falls back to account sender |
-| `replyTo` | `msg` | `email.header.reply-to` | matches `imap email in` headers |
+| `replyTo` | `msg` | `email.header.reply-to` | falls back to `msg.email.from`, see [Replies](#replies) |
 | `subject` | `msg` | `email.topic` | matches `imap email in` subject |
 | `text` | `msg` | `email.text` | plain text body |
 | `html` | `msg` | `email.html` | HTML body |
 | `attachments` | `msg` | `email.attachments` | array of attachment objects, see [Attachments](#attachments) |
 
-At least one recipient and either text or HTML content are required. A non-empty
-fixed string is not accepted for attachments; use a message path for attachment
-arrays.
+At least one recipient is required, and at least one of text, HTML and
+attachments. A message without any of these three fails on output 2 with
+`No email content to send`. A non-empty fixed string is not accepted for
+attachments; use a message path for attachment arrays.
+
+### Replies
+
+With the default setting for `replyTo`, replies to a forwarded email go to the
+person who wrote it: to the address in its Reply-To header or, if it has none,
+to its sender in `msg.email.from`. The sender of the forwarded message itself
+remains the account's address.
+
+This applies only to the default path `email.header.reply-to`. Any other setting
+is used as it is. To send without a Reply-To header, so that replies go to the
+account, clear the value of the field.
 
 ### Valid addresses
 
@@ -287,7 +299,9 @@ Configure both accounts and the new `To` recipient before deploying. The SMTP
 account in the example requires STARTTLS on port 587. Click **Fetch mail** to
 read a batch from INBOX. The example enables **Attachments** on `imap email in`
 so attachment bytes reach `msg.email.attachments`. Enable this option when
-building your own forwarding flow. The IMAP input's **Expunge window** option
+building your own forwarding flow. Without it, attachments are missing from the
+forwarded message, and an email that has only an attachment fails on output 2
+with `No email content to send`. The IMAP input's **Expunge window** option
 is off, and the SMTP send node uses its default field mappings for mail content.
 
 SMTP output 1 passes the original message and its unchanged `msg.imap.ackToken`
@@ -330,6 +344,17 @@ On failed send:
 - output 1 is not triggered
 - `msg.smtpEmail.error` contains a sanitized error
 - the failure path should not be connected to an IMAP acknowledgement node
+
+### Complete and catch nodes
+
+The send node reports a failure on output 2, not as a Node-RED error. For the
+two nodes that watch other nodes this means:
+
+- A `complete` node also triggers after a failed send. Do not place
+  `imap email ack` behind it: that would delete, move or flag emails that were
+  never sent. Use output 1. If another flow needs a `complete` node, check
+  `msg.smtpEmail.error` first; it is set only after a failed send.
+- A `catch` node does not receive failed sends. Use output 2.
 
 ## Examples
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Replies to a forwarded email go to its original sender if it has no Reply-To
+  header. With the default `replyTo` setting the node then uses
+  `msg.email.from`. Until now nothing in the forwarded message named the
+  original sender, and replies went to the forwarding account. This also applies
+  to existing send nodes with the default setting. To keep the previous
+  behavior, clear the value of **Reply-To**; a Reply-To header of the received
+  email is then not used either. Other `replyTo` settings are not affected.
+- A message that has attachments but no text or HTML, such as an email from a
+  scanner, is sent. Until now it failed on output 2 with
+  `No email content to send`. A message without text, HTML and attachments still
+  fails.
+- Nodemailer `^11.4.1`, Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain
+  required.
+
+### Documentation
+
+- README and node help now state that a `complete` node also triggers after a
+  failed send. An `imap email ack` behind it can delete emails that were never
+  sent; wire it to output 1. A `catch` node does not receive failed sends. This
+  behavior is unchanged.
+
 ## 4.1.0 (2026-12-28)
 
 Check your flows before upgrading: some messages that were reported as sent

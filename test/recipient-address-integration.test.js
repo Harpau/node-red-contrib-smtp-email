@@ -316,3 +316,96 @@ test("an unclosed quote in one list entry does not take in the next one", { time
   assert.deepEqual(result.smtpEmail.accepted, ["john@allowed.example"]);
   assert.deepEqual(result.smtpEmail.rejected, ['"jane@allowed.example']);
 });
+
+async function forward(relay, email, config = {}) {
+  const node = createSendNode(relay, { toSource: "str", toValue: "new@allowed.example", ...config });
+  const ackToken = { id: "ack-token" };
+  const msg = { email, imap: { ackToken } };
+  const outputs = [];
+
+  await node.handlers.get("input")(msg, (messages) => outputs.push(messages), () => {});
+
+  assert.equal(outputs.length, 1);
+  assert.equal(msg.imap.ackToken, ackToken);
+
+  return { output: outputs[0][0] ? 1 : 2, smtpEmail: msg.smtpEmail, data: deliveredMessages(relay).at(-1) };
+}
+
+// Received emails rarely carry a Reply-To header. The original sender was then
+// missing from the forwarded message, and replies went to the forwarding account.
+test("replies to a forwarded message go to the original sender", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const email = { topic: "Subject", text: "Body", from: '"Doe, Jane" <jane@original.example>', header: {} };
+
+  const forwarded = await forward(relay, email);
+  assert.equal(forwarded.output, 1);
+  assert.match(forwarded.data, /^Reply-To: "Doe, Jane" <jane@original\.example>\r?$/m);
+  assert.match(forwarded.data, /^From: forwarder@example\.invalid\r?$/m);
+  assert.equal(relay.connections[0].mailFrom, "forwarder@example.invalid");
+  assert.deepEqual(envelopeRecipients(relay), ["new@allowed.example"]);
+
+  const switchedOff = await forward(relay, email, { replyToSource: "str", replyToValue: "" });
+  assert.equal(switchedOff.output, 1);
+  assert.doesNotMatch(switchedOff.data, /^Reply-To:|jane@original\.example/im);
+
+  // The sender of a received email is not under the control of the flow.
+  for (const from of ["undisclosed", "one@a.example <two@b.example>", 'x@a.example\r\nBcc: "y@b.example"']) {
+    const result = await forward(relay, { ...email, from });
+    assert.equal(result.output, 1, from);
+    assert.deepEqual(result.smtpEmail.accepted, ["new@allowed.example"], from);
+    assert.doesNotMatch(result.data, /^(?:Reply-To|Bcc):/im, from);
+  }
+});
+
+test("an email that has only an attachment is forwarded", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const content = Buffer.from("%PDF-1.4 scan");
+  const email = {
+    topic: "Scan",
+    text: "",
+    from: "scanner@original.example",
+    header: {},
+    attachments: [{ filename: "scan.pdf", contentType: "application/pdf", content }],
+  };
+
+  const { output, data } = await forward(relay, email);
+
+  assert.equal(output, 1);
+  assert.match(data, /^Content-Type: multipart\/mixed;/m);
+  assert.match(data, /^Content-Type: application\/pdf; name=scan\.pdf\r?$/m);
+  assert.ok(data.includes(content.toString("base64")));
+
+  assert.deepEqual(await forward(relay, { ...email, attachments: [] }).then(({ smtpEmail }) => smtpEmail), {
+    error: "No email content to send",
+  });
+  assert.equal(relay.connections.length, 1);
+});
+
+// Nodemailer turns a single attachment without a body into the message itself.
+// Attachment entries can come from outside, so they must stay below the root.
+test("the only attachment cannot add recipients or replace the message", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const email = { topic: "Scan", from: "scanner@original.example", header: {} };
+  const entries = [
+    {
+      filename: "scan.pdf",
+      content: "scan",
+      headers: { Bcc: "bcc@other.example", Cc: "cc@other.example", Sender: "ceo@other.example", "X-Added": "1" },
+    },
+    { raw: "From: ceo@other.example\r\nTo: to@other.example\r\nSubject: Forged\r\n\r\nForged body" },
+  ];
+
+  for (const entry of entries) {
+    const { output, smtpEmail, data } = await forward(relay, { ...email, attachments: [entry] });
+    const [rootHeaders] = data.split(/\r?\n\r?\n/);
+
+    assert.equal(output, 1);
+    assert.deepEqual(smtpEmail.accepted, ["new@allowed.example"]);
+    assert.match(rootHeaders, /^From: forwarder@example\.invalid\r?$/m);
+    assert.match(rootHeaders, /^To: new@allowed\.example\r?$/m);
+    assert.match(rootHeaders, /^Subject: Scan\r?$/m);
+    assert.doesNotMatch(rootHeaders, /other\.example|X-Added|Forged/i);
+  }
+
+  assert.deepEqual(envelopeRecipients(relay), ["new@allowed.example", "new@allowed.example"]);
+});
