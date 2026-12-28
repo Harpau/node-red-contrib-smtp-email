@@ -80,6 +80,15 @@ npm audit
 3. Mit `npm pack --json` das konkrete Artefakt erzeugen. Dateiliste, Version,
    Abhaengigkeiten und Pruefsumme kontrollieren. Nur die vorgesehenen
    Laufzeitdateien, Beispiele, README, CHANGELOG und LICENSE ausliefern.
+   Zu jeder neuen Version dem Anwender ein lokales Paket zum Ausprobieren
+   bereitstellen, bevor sie veroeffentlicht wird. Er laedt es im
+   Palette-Manager von Node-RED im Tab **Installieren** hoch und startet
+   Node-RED danach neu. `npm pack` legt es im Hauptverzeichnis des Repositories
+   ab; `*.tgz` ist dort von Git ausgenommen. Node-RED weist eine Version ab, die
+   bereits installiert ist, auch bei anderem Inhalt (mit 5.0.12 geprueft). Wird
+   nach einem Test noch etwas geaendert, braucht das naechste Testpaket deshalb
+   eine eigene Nummer wie `4.1.0-test.1`. Es wird in einer Kopie ausserhalb des
+   Repositories gepackt, damit Paketversion und Lockfile unveraendert bleiben.
 4. Den Arbeitsbaum als Tarball in einer isolierten Node-RED-Umgebung mit
    lokalen SMTP- und HTTP-Testservern pruefen. Dafuer gibt es ein versioniertes
    Kommando:
@@ -216,7 +225,11 @@ Registry nannte die Version aber erst gut anderthalb Minuten spaeter.
   7. Dezember 2026 mehr als zehn Stunden, am 14. Dezember 2026 eine Stunde
   (Fassungen von 08:12, 09:12 und 10:12 UTC). Bis zur naechsten Fassung bietet
   der Palette-Manager die neue Version nicht als Update an; 3.0.1 stand rund
-  eine halbe Stunde nach dem Publish in der Datei. Stand abfragen:
+  eine halbe Stunde nach dem Publish in der Datei. Der Refresh sollte trotzdem
+  bald nach dem Publish folgen: Die Datei uebernimmt offenbar den Stand der
+  Flow Library, nicht den von npm. Die Fassung vom 28. Dezember 2026, 01:35 UTC,
+  nannte noch 3.0.2, obwohl 4.0.0 seit gut sieben Stunden auf npm lag. Stand
+  abfragen:
 
   ```bash
   curl -s https://catalogue.nodered.org/catalogue.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const m=j.modules.find(x=>x.id==="@compeso/node-red-contrib-smtp-email");console.log(j.updated_at,m&&m.version)})'
