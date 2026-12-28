@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.0 (2026-12-28)
 
 Check your flows before upgrading: some messages that were reported as sent
 although a recipient or the content of an attachment was missing now fail on
@@ -22,6 +22,8 @@ output 2.
 - A `msg` path with brackets that the node cannot read, such as
   `payload.to[msg.index]`, fails the message on output 2. Until now the field
   was treated as empty.
+- Nodemailer `^11.4.1`, Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain
+  required.
 
 ### Fixed
 

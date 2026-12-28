@@ -9,12 +9,17 @@ oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
 ## Vorbereitung 4.1.0 (nicht veroeffentlicht)
 
-Stand **28. Dezember 2026**,
-[Pull Request 25](https://github.com/Harpau/node-red-contrib-smtp-email/pull/25):
-Zwei Fehler sind behoben, durch die 4.0.0 und fruehere Versionen einen
+Stand **28. Dezember 2026**: Version 4.1.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 4.0.0. Nach der Veroeffentlichung ersetzt
+der bestaetigte Release-Stand im naechsten Abschnitt diesen hier.
+
+4.1.0 behebt zwei Fehler, durch die 4.0.0 und fruehere Versionen einen
 unvollstaendigen Versand als Erfolg melden. Ein nachgeschalteter IMAP-Ack konnte
 danach das Original loeschen. Beide wurden vor der Aenderung mit 4.0.0 gegen
-einen lokalen SMTP-Testserver nachgestellt.
+einen lokalen SMTP-Testserver nachgestellt. Der Code liegt seit dem
+[Pull Request 25](https://github.com/Harpau/node-red-contrib-smtp-email/pull/25)
+auf `main`.
 
 - **Empfaenger:** Adressobjekte (`{ name, address }`) und `msg`-Pfade mit
   Klammern (`payload.to[0]`) ergaben nichts; `msg.smtpEmail.rejected` blieb
@@ -28,31 +33,46 @@ einen lokalen SMTP-Testserver nachgestellt.
   String oder Buffer in `content` gilt als gewollt leere Datei: Auch empfangene
   Mails koennen leere Dateien enthalten und sollen weiterleitbar bleiben.
 
-`package.json` steht weiter auf 4.0.0, das Changelog fuehrt die Aenderungen unter
-**Unreleased**. Entscheidung des Anwenders vom 28. Dezember 2026: **keine neue
-Hauptversion**. Weil neue Eingabeformen dazukommen, ist 4.1.0 vorgesehen.
-Nachrichten, die 4.0.0 unvollstaendig verschickt, enden damit ohne Major-Sprung
-an Ausgang 2. Der Bereich `^4.0.0` erfasst 4.1.0, `~4.0.x` aus dem
-Palette-Manager nicht. Das Changelog weist deshalb vorab darauf hin. Der Commit
-`eea6151` traegt noch die Kennzeichnung `fix!` aus der Zeit vor der Entscheidung.
+Entscheidung des Anwenders vom 28. Dezember 2026: **keine neue Hauptversion**.
+Weil neue Eingabeformen dazukommen, ist es 4.1.0. Nachrichten, die 4.0.0
+unvollstaendig verschickt, enden damit ohne Major-Sprung an Ausgang 2. Der
+Bereich `^4.0.0` erfasst 4.1.0, `~4.0.x` aus dem Palette-Manager nicht. Das
+Changelog weist deshalb vorab darauf hin. Der Commit `eea6151` traegt noch die
+Kennzeichnung `fix!` aus der Zeit vor der Entscheidung.
+
+Nodemailer bleibt bei `^11.4.1`. 11.4.1 war am 28. Dezember 2026 die neueste
+Version, und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
 
 Am 28. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
 Arbeitsbaum vor dem Commit:
 
-- `npm ci`, `npm test`: **161 Tests**, davon 13 neu. Mit dem Code von 4.0.0
-  schlagen 14 fehl: zwoelf der neuen und zwei angepasste. Der dreizehnte neue
-  Test sichert, dass gewollt leere Dateien weiter hinausgehen.
-- `npm audit`: keine bekannten Sicherheitsluecken. `npm run pack:check`:
-  12 Paketdateien wie bei 4.0.0.
-- [Praxistest-Kommando](#praxistest-kommando): alle **20 Szenarien** mit 185
-  Einzelpruefungen bestanden, unter **Node-RED 5.0.12** und **4.1.20**.
-- Das lokale Testpaket `4.1.0-test.1` liess sich in einem isolierten Node-RED
-  5.0.12 ueber 4.0.0 hochladen und lief nach dem Neustart, ebenso ueber dem
-  frueheren Testpaket `5.0.0-test.1` mit demselben Code.
+- `npm install`, `npm test`: **161 Tests** mit Nodemailer 11.4.1, davon 13 neu.
+  Mit dem Code von 4.0.0 schlagen 14 fehl: zwoelf der neuen und zwei angepasste.
+  Der dreizehnte neue Test sichert, dass gewollt leere Dateien weiter
+  hinausgehen.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm outdated`: leeres
+  Ergebnis.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 4.0.0; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-4.1.0.tgz`, 23.832 Bytes, `shasum`
+  `c878cef1bbce2727269d1562fe3748d33d692560`, `integrity`
+  `sha512-qm3GzXaqGG1UHAfmpl77nBwqztvBTUXt9/V+orv4S4e5RABdiuhhd6UV0lGHRBnwjnCFUBKFMyXpUnCU+jYpnA==`.
+  Das Changelog nennt als Datum den 28. Dezember 2026 und gehoert zum
+  Tarball: Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **20 Szenarien** mit 185 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`.
+- Dasselbe Tarball liess sich in einem isolierten Node-RED 5.0.12 ueber die
+  Schnittstelle des Palette-Managers hochladen, ueber 4.0.0 und ueber dem
+  Testpaket `4.1.0-test.1`, und lief jeweils nach dem Neustart.
 
-Grenzen: Die CI lief fuer diesen Stand noch nicht. Echte Mailanbieter und die
-Oberflaeche des Palette-Managers wurden nicht geprueft, nur dessen
-Upload-Schnittstelle.
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, nicht mit dem Praxistest. Echte Mailanbieter und
+die Oberflaeche des Palette-Managers wurden nicht geprueft. Der Kontrolllauf
+`--control` und die Editor-Pruefung im Browser wurden nicht wiederholt; am
+Send-Node sind nur drei Absaetze der Hilfe geaendert.
 
 ## Bestaetigte Veroeffentlichung
 
@@ -1077,8 +1097,7 @@ Testzertifikat wird lokal mit `openssl` erzeugt. Node-RED vertraut ihm im
 Testlauf ueber `NODE_EXTRA_CA_CERTS`; die Zertifikatspruefung der Konten
 bleibt dabei eingeschaltet.
 
-Nach 4.0.0 kam ein Szenario dazu; zusammen sind es 20 Szenarien mit 185
-Einzelpruefungen:
+Seit der Vorbereitung von 4.1.0 sind es 20 Szenarien mit 185 Einzelpruefungen:
 
 20. Adressobjekte in `to`, `cc` ueber einen Pfad mit Klammern: alle Empfaenger
     stehen im Envelope. Ein Objekt ohne `address` und ein Attachment ohne Inhalt
