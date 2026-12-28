@@ -228,8 +228,8 @@ Registry nannte die Version aber erst gut anderthalb Minuten spaeter.
   eine halbe Stunde nach dem Publish in der Datei. Der Refresh sollte trotzdem
   bald nach dem Publish folgen: Die Datei uebernimmt offenbar den Stand der
   Flow Library, nicht den von npm. Die Fassung vom 28. Dezember 2026, 01:35 UTC,
-  nannte noch 3.0.2, obwohl 4.0.0 seit gut sieben Stunden auf npm lag. Stand
-  abfragen:
+  nannte noch 3.0.2, obwohl 4.0.0 seit gut sieben Stunden auf npm lag. Erst die
+  Fassung von 08:49 UTC, nach dem Refresh, nannte 4.0.0. Stand abfragen:
 
   ```bash
   curl -s https://catalogue.nodered.org/catalogue.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const m=j.modules.find(x=>x.id==="@compeso/node-red-contrib-smtp-email");console.log(j.updated_at,m&&m.version)})'
