@@ -142,6 +142,9 @@ has its own source selector:
 - `string`: use a fixed string from the node configuration
 
 The path value is relative to `msg`, so `email.text` reads `msg.email.text`.
+Use brackets for list entries and for names with spaces or dots:
+`payload.to[0]`, `payload["mail address"]`. Only a number or a quoted name can
+stand in brackets; `payload.to[msg.index]` fails the message on output 2.
 Empty optional fields are omitted. If `from` is empty, the account default
 sender is used.
 
@@ -165,9 +168,12 @@ arrays.
 
 ### Valid addresses
 
-Separate several recipients in `to`, `cc` or `bcc` with commas. Each entry must
-be one address as a whole, such as `jane@example.invalid` or
-`Jane Doe <jane@example.invalid>`. An entry is not valid if it holds:
+Separate several recipients in `to`, `cc` or `bcc` with commas. A `msg` path can
+also lead to an address object such as
+`{ "name": "Jane Doe", "address": "jane@example.invalid" }`, or to a list of
+strings and address objects. Each entry must be one address as a whole, such as
+`jane@example.invalid` or `Jane Doe <jane@example.invalid>`.
+An entry is not valid if it holds:
 
 - text behind the address, such as `jane@example.invalid Jane`
 - two different addresses, such as `one@example.invalid <two@example.invalid>`,
@@ -183,6 +189,11 @@ An address can serve as the name if it is quoted:
 | `to`, `cc`, `bcc` | It receives nothing and is listed in `msg.smtpEmail.rejected` as it was written. The other recipients still receive the message. If none is left, the send fails on output 2. |
 | `from`, including the account's default sender | The send fails on output 2 before the node connects. |
 | `replyTo` | It is left out of the message without a notice. If no entry is left, replies go to the sender. |
+
+Any other value, such as a number or an object without `address`, fails the
+message on output 2 before the node connects, for example with
+`Field cc: entry 2 must be an address string or an object with an address`. In
+`replyTo` it is left out. Empty values are skipped.
 
 The top-level fields `msg.to`, `msg.cc`, `msg.bcc`, `msg.from`,
 `msg.replyTo`, `msg.subject`, `msg.payload`, `msg.html` and
@@ -218,6 +229,9 @@ unchanged.
 
 A message fails on output 2 if an entry is not an object or a listed key has
 another type, for example with `Attachment 2: filename must be a string`.
+It also fails if an entry has none of `content`, `raw`, `path` and `href`
+(`Attachment 1: content is missing`). An empty string or Buffer in `content`
+counts as a file that is empty on purpose and is sent.
 `content` and `raw` cannot be objects that name a file or URL. Nodemailer's
 `tls` option is rejected, so a message cannot switch off certificate validation
 for a URL request.
@@ -248,7 +262,9 @@ URL:
 A URL may redirect, but not from `https` to `http`: such a message fails on
 output 2.
 
-`data:` URIs carry their own data and need neither option. To attach a file
+`data:` URIs carry their own data and need neither option. A message fails on
+output 2 if such a URI has no comma or more than 52,428,800 characters, which is
+about 39 MB of data in base64. Pass larger files as a Buffer. To attach a file
 without enabling file access, read it in the flow, for example with a
 `file in` node, and pass the Buffer as `content`.
 

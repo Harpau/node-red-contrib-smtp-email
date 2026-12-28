@@ -103,9 +103,11 @@ Die Standardbelegung fuer Inhalt, Betreff, Reply-To und Attachments entspricht d
 
 Wenn `from` leer bleibt, wird die Default-Absenderadresse des SMTP-Accounts verwendet.
 
+Adressfelder nehmen Strings, Objekte mit `address` und optionalem `name` sowie Listen davon an. Ein Wert in `to`, `cc`, `bcc` oder `from`, der keine Adresse tragen kann, muss mit einer klaren Fehlermeldung abbrechen und darf nicht still entfallen. `msg`-Pfade duerfen Klammern enthalten (`payload.to[0]`).
+
 `attachments` darf per `msg`-Pfad auf ein Array zeigen. Ein nicht-leerer fester String ist fuer Attachments nicht zulaessig und muss mit einer klaren Fehlermeldung abbrechen.
 
-Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen. `lib/attachments.js` prueft deshalb jeden Eintrag vor dem Verbindungsaufbau und uebergibt Nodemailer nur typgepruefte Kopien der in README.md genannten Schluessel; alle anderen Schluessel entfallen, `tls` wird abgelehnt. Ein fehlerhafter Eintrag bricht mit einer klaren Fehlermeldung ab, die keine Werte aus dem Eintrag wiederholt.
+Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen. `lib/attachments.js` prueft deshalb jeden Eintrag vor dem Verbindungsaufbau und uebergibt Nodemailer nur typgepruefte Kopien der in README.md genannten Schluessel; alle anderen Schluessel entfallen, `tls` wird abgelehnt. Ein fehlerhafter Eintrag oder einer ohne Inhalt bricht mit einer klaren Fehlermeldung ab, die keine Werte aus dem Eintrag wiederholt. Ein leerer String oder Buffer in `content` ist eine gewollt leere Datei und wird versendet.
 
 Datei- und URL-Zugriff ueber `path` und `href` ist standardmaessig gesperrt, auch fuer vor dieser Option gespeicherte Nodes. Freigeben laesst er sich nur je Send-Node ueber die Optionen `allowFileAccess` und `allowUrlAccess`. Zusaetzlich setzt der Versandtransport Nodemailers `disableFileAccess` und `disableUrlAccess`, solange die jeweilige Option nicht aktiv ist.
 

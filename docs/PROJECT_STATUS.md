@@ -7,6 +7,48 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+
+Stand **28. Dezember 2026**, Branch `claude/recipients-and-empty-attachments`:
+Zwei Fehler sind behoben, durch die 4.0.0 und fruehere Versionen einen
+unvollstaendigen Versand als Erfolg melden. Ein nachgeschalteter IMAP-Ack konnte
+danach das Original loeschen. Beide wurden vor der Aenderung mit 4.0.0 gegen
+einen lokalen SMTP-Testserver nachgestellt.
+
+- **Empfaenger:** Adressobjekte (`{ name, address }`) und `msg`-Pfade mit
+  Klammern (`payload.to[0]`) ergaben nichts; `msg.smtpEmail.rejected` blieb
+  leer. Beides funktioniert jetzt, die Pfade in allen Feldern. Andere Werte in
+  `to`, `cc`, `bcc` und `from` brechen mit einer Fehlermeldung ab, statt zu
+  entfallen. `replyTo` bleibt nachsichtig. Listen gehen als Liste an Nodemailer,
+  damit ein offenes Anfuehrungszeichen nicht die folgenden Eintraege mitnimmt.
+- **Attachments:** Ein Eintrag ohne `content`, `raw`, `path` und `href` bricht
+  ab, ebenso eine `data:`-URI ohne Komma oder mit mehr als 52.428.800 Zeichen.
+  Nodemailer 11.4.1 ersetzt solche URIs durch eine leere Datei. Ein leerer
+  String oder Buffer in `content` gilt als gewollt leere Datei: Auch empfangene
+  Mails koennen leere Dateien enthalten und sollen weiterleitbar bleiben.
+
+`package.json` steht weiter auf 4.0.0, das Changelog fuehrt die Aenderungen unter
+**Unreleased**. Vorschlag ist **5.0.0**: Nachrichten, die 4.0.0 unvollstaendig
+verschickt, enden jetzt an Ausgang 2, und fuer solche Faelle gab es bisher einen
+Major-Sprung (2.0.0, 3.0.0, 4.0.0). Entschieden ist die Nummer nicht.
+
+Am 28. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
+Arbeitsbaum vor dem Commit:
+
+- `npm ci`, `npm test`: **161 Tests**, davon 13 neu. Mit dem Code von 4.0.0
+  schlagen 14 fehl: zwoelf der neuen und zwei angepasste. Der dreizehnte neue
+  Test sichert, dass gewollt leere Dateien weiter hinausgehen.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm run pack:check`:
+  12 Paketdateien wie bei 4.0.0.
+- [Praxistest-Kommando](#praxistest-kommando): alle **20 Szenarien** mit 185
+  Einzelpruefungen bestanden, unter **Node-RED 5.0.12** und **4.1.20**.
+- Das lokale Testpaket `5.0.0-test.1` liess sich in einem isolierten Node-RED
+  5.0.12 ueber 4.0.0 hochladen und lief nach dem Neustart.
+
+Grenzen: Die CI lief fuer diesen Stand noch nicht. Echte Mailanbieter und die
+Oberflaeche des Palette-Managers wurden nicht geprueft, nur dessen
+Upload-Schnittstelle.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -1029,6 +1071,13 @@ konfiguriertem Login (Ausgang 2), Szenario 10 denselben Versand ohne Login
 Testzertifikat wird lokal mit `openssl` erzeugt. Node-RED vertraut ihm im
 Testlauf ueber `NODE_EXTRA_CA_CERTS`; die Zertifikatspruefung der Konten
 bleibt dabei eingeschaltet.
+
+Nach 4.0.0 kam ein Szenario dazu; zusammen sind es 20 Szenarien mit 185
+Einzelpruefungen:
+
+20. Adressobjekte in `to`, `cc` ueber einen Pfad mit Klammern: alle Empfaenger
+    stehen im Envelope. Ein Objekt ohne `address` und ein Attachment ohne Inhalt
+    enden an Ausgang 2 mit erhaltenem Ack-Token und ohne SMTP-Verbindung.
 
 Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
 `127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am

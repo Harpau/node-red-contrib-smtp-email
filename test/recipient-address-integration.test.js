@@ -239,3 +239,80 @@ test("an unusable Reply-To is left out and does not fail the send", { timeout: 1
   assert.deepEqual(result.smtpEmail.rejected, []);
   assert.doesNotMatch(deliveredMessages(relay)[0], /^Reply-To:/im);
 });
+
+// Earlier versions dropped these without a word: the send succeeded, rejected
+// stayed empty and an IMAP acknowledgement could remove the original email.
+test("recipients given as objects or by a path with brackets receive the message", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay, {
+    ccSource: "msg",
+    ccValue: "payload.to[1]",
+    fromSource: "msg",
+    fromValue: "payload.to[0]",
+  });
+  const to = [{ name: "Doe, Jane", address: "jane@allowed.example" }, { address: "john@allowed.example" }, "max@allowed.example"];
+  const original = structuredClone(to);
+
+  const result = await send(node, to);
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.accepted, ["jane@allowed.example", "john@allowed.example", "max@allowed.example"]);
+  assert.deepEqual(result.smtpEmail.rejected, []);
+  assert.equal(relay.connections[0].mailFrom, "jane@allowed.example");
+  assert.match(
+    deliveredMessages(relay)[0].replace(/\r\n[ \t]+/g, " "),
+    /^To: "Doe, Jane" <jane@allowed\.example>, john@allowed\.example, max@allowed\.example\r?$/m,
+  );
+  assert.match(deliveredMessages(relay)[0], /^Cc: john@allowed\.example\r?$/m);
+  assert.deepEqual(to, original);
+});
+
+test("a value that holds no address fails before the node connects", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+
+  assert.deepEqual(await send(createSendNode(relay), ["jane@allowed.example", { email: "john@allowed.example" }]), {
+    output: 2,
+    smtpEmail: { error: "Field to: entry 2 must be an address string or an object with an address" },
+  });
+  assert.equal(relay.connections.length, 0);
+});
+
+// A flow that checks the domain of an address object must be able to rely on it.
+test("an address object names one recipient and adds no header", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+  const node = createSendNode(relay);
+  const addresses = [
+    "user@other.example, jane@allowed.example",
+    "user@other.example>, <jane@allowed.example",
+    "user@other.example @allowed.example",
+    "user@other.example\r\nRCPT TO:<second@other.example>\r\n@allowed.example",
+  ];
+
+  for (const address of addresses) {
+    const alone = await send(node, { address });
+    assert.equal(alone.output, 2, address);
+  }
+
+  assert.deepEqual(envelopeRecipients(relay), []);
+
+  const result = await send(node, [
+    { name: 'Jane" <user@other.example>, "\r\nBcc: user@other.example', address: "jane@allowed.example" },
+    { name: "Only a name", address: "" },
+  ]);
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.accepted, ["jane@allowed.example"]);
+  assert.deepEqual(result.smtpEmail.rejected, ["Only a name"]);
+  assert.deepEqual(envelopeRecipients(relay), ["jane@allowed.example"]);
+  assert.doesNotMatch(deliveredMessages(relay)[0], /^Bcc:/im);
+});
+
+test("an unclosed quote in one list entry does not take in the next one", { timeout: 10000 }, async (t) => {
+  const relay = await startRelay(t);
+
+  const result = await send(createSendNode(relay), ['"jane@allowed.example', "john@allowed.example"]);
+
+  assert.equal(result.output, 1);
+  assert.deepEqual(result.smtpEmail.accepted, ["john@allowed.example"]);
+  assert.deepEqual(result.smtpEmail.rejected, ['"jane@allowed.example']);
+});

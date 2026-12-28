@@ -238,6 +238,28 @@ test("a node with default settings refuses files and URLs before it connects", {
   assert.deepEqual(web.requests, []);
 });
 
+// Earlier versions sent an empty file and reported success, after which an IMAP
+// acknowledgement could remove the original email.
+test("an attachment without content fails before the node connects", { timeout: 10000 }, async (t) => {
+  const { sink, account } = await startFixtures(t);
+  const node = createSendNode(account);
+  const cases = [
+    [{ filename: "report.pdf" }, "Attachment 1: content is missing"],
+    [{ filename: "report.pdf", content: null }, "Attachment 1: content is missing"],
+    [{ filename: "report.pdf", path: "data:application/pdf;base64" }, "Attachment 1: data URI contains no data"],
+  ];
+
+  for (const [attachment, error] of cases) {
+    assert.deepEqual(await send(node, [attachment]), { output: 2, error });
+  }
+
+  assert.equal(sink.connections, 0);
+
+  // A file that is empty itself still goes out.
+  assert.deepEqual(await send(node, [{ filename: "empty.txt", content: Buffer.alloc(0) }]), { output: 1, error: undefined });
+  assert.match(sink.messages[0], /filename="?empty\.txt"?/);
+});
+
 test("Nodemailer refuses files and URLs on a transport that is not opened", { timeout: 10000 }, async (t) => {
   const { sink, web, file, account } = await startFixtures(t);
   // Entries are handed to Nodemailer unchecked here: its own switches must hold.

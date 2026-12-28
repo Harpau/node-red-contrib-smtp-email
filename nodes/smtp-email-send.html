@@ -148,13 +148,13 @@
 
 <script type="text/html" data-help-name="smtp-email send">
   <p>Sends email through a configured <code>smtp email account</code>.</p>
-  <p>Each outgoing email field can read from a <code>msg</code> path or from a fixed string.</p>
+  <p>Each outgoing email field can read from a <code>msg</code> path or from a fixed string. Paths can use brackets, such as <code>payload.to[0]</code> or <code>payload["mail address"]</code>.</p>
   <p>For messages from <code>imap email in</code>, defaults read subject, bodies and attachments from <code>msg.email</code>. Recipient fields are empty by default to avoid sending to original recipients by accident.</p>
   <p>Fixed string attachments are not interpreted; leave the field empty or read attachments from a <code>msg</code> path.</p>
-  <p>Separate several recipients with commas. Each entry must be one address as a whole, such as <code>jane@example.invalid</code> or <code>Jane Doe &lt;jane@example.invalid&gt;</code>. Other entries receive nothing and are listed in <code>msg.smtpEmail.rejected</code>. A sender that is not a valid address fails the message on output 2.</p>
+  <p>Separate several recipients with commas. Each entry must be one address as a whole, such as <code>jane@example.invalid</code> or <code>Jane Doe &lt;jane@example.invalid&gt;</code>. Other entries receive nothing and are listed in <code>msg.smtpEmail.rejected</code>. A <code>msg</code> path can also lead to an object with <code>address</code> and an optional <code>name</code>, or to a list of strings and such objects. Any other value in <code>to</code>, <code>cc</code>, <code>bcc</code> or <code>from</code> fails the message on output 2. A sender that is not a valid address fails the message on output 2.</p>
   <p>Output 1 is reserved for successful sends. Output 2 is reserved for failed sends.</p>
   <h3>Attachments</h3>
-  <p>The attachments path must resolve to an array of objects. Each object carries its data in <code>content</code> as a string or Buffer, with optional <code>filename</code>, <code>contentType</code>, <code>contentDisposition</code>, <code>contentTransferEncoding</code>, <code>cid</code>, <code>encoding</code>, <code>headers</code> and <code>raw</code>. Other keys are ignored. An entry with a value of the wrong type fails the message on output 2.</p>
+  <p>The attachments path must resolve to an array of objects. Each object carries its data in <code>content</code> as a string or Buffer, with optional <code>filename</code>, <code>contentType</code>, <code>contentDisposition</code>, <code>contentTransferEncoding</code>, <code>cid</code>, <code>encoding</code>, <code>headers</code> and <code>raw</code>. Other keys are ignored. An entry with a value of the wrong type or without any content fails the message on output 2. An empty string or Buffer is sent as an empty file.</p>
   <p>An entry can also name its data with <code>path</code> or <code>href</code>. The node then reads a file or fetches a URL from the Node-RED host and sends the result. Both are off by default, and such a message fails on output 2:</p>
   <ul>
     <li><b>Files</b> allows a file path in <code>path</code>.</li>

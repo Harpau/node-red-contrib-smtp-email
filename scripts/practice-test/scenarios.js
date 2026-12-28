@@ -39,6 +39,9 @@ const IDS = Object.freeze({
     attnul: "a1b2c3d4e5f6001a",
     atttls: "a1b2c3d4e5f6001b",
     attbad: "a1b2c3d4e5f6001c",
+    addrobject: "a1b2c3d4e5f6001d",
+    addrbad: "a1b2c3d4e5f6001e",
+    attmissing: "a1b2c3d4e5f6001f",
   }),
 });
 const BOTH = Object.freeze([IDS.sendA, IDS.sendB]);
@@ -153,6 +156,7 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     "  attnul: () => [{ path: sources.file + '\\u0000.txt' }],",
     "  atttls: () => [{ href: sources.url + '/tls', tls: { rejectUnauthorized: false } }],",
     "  attbad: () => [{ filename: 'ok.txt', content: 'ok' }, null],",
+    "  attmissing: () => [{ filename: 'report.pdf', content: undefined }],",
     "};",
     "const kind = msg.payload;",
     "msg.kind = kind;",
@@ -170,6 +174,13 @@ function buildFlows({ acctPort, secure = false, credentials, sendBName = "send B
     "  msg.recipients = { to: 'rejected-a@example.invalid', cc: 'rejected-b@example.invalid' };",
     "} else if (kind === 'addr') {",
     "  msg.recipients = { to: 'ceo@victim.example .allowed.example' };",
+    "} else if (kind === 'addrobject') {",
+    "  msg.recipients = {",
+    "    to: [{ name: 'Doe, Jane', address: 'jane@example.invalid' }, 'john@example.invalid'],",
+    "    copies: [{ address: 'copy@example.invalid' }],",
+    "  };",
+    "} else if (kind === 'addrbad') {",
+    "  msg.recipients = { to: 'accepted@example.invalid', copies: [{ email: 'copy@example.invalid' }] };",
     "} else if (kind === 'hostile') {",
     "  msg.recipients = { to: 'accepted@example.invalid' };",
     "  msg.email.attachments = JSON.parse('[{\"filename\":\"a.txt\",\"contentTransferEncoding\":{\"toString\":1},\"content\":\"a\"}]');",
@@ -997,6 +1008,31 @@ async function malformedEntryAndClosedAgain(ctx) {
     "runtime damaged");
 }
 
+async function addressObjectsAndMissingContent(ctx) {
+  const { probe, report: { scenario, check } } = ctx;
+  scenario(20, "Zusatz nach 4.0.0: Adressobjekte, Pfad mit Klammern und Attachment ohne Inhalt");
+  await deployAccess(ctx, { ccValue: "recipients.copies[0]" }, "cc aus recipients.copies[0]");
+  const mark = probe.mark();
+
+  const sent = await sendAttachment(ctx, "addrobject");
+  const everyRecipient = ["jane@example.invalid", "john@example.invalid", "copy@example.invalid"];
+  check("addrobject: genau eine Ausgangsnachricht, an Ausgang 1", sent.output === 1, sent.names);
+  check("addrobject: alle drei Empfaenger im Envelope",
+    sent.connections.length === 1 && sameJson(sent.connections[0].rcptAccepted, everyRecipient),
+    sent.connections.map((c) => c.rcptAccepted));
+  check("addrobject: Header To und Cc nennen Name und Adressen",
+    /^To: "Doe, Jane" <jane@example\.invalid>, john@example\.invalid\r?$/m.test(sent.delivered)
+      && /^Cc: copy@example\.invalid\r?$/m.test(sent.delivered),
+    sent.delivered.split("\r\n\r\n")[0]);
+  check("addrobject: Ack-Token erhalten", sent.ackToken === "practice-ack-token-addrobject", sent.ackToken);
+
+  checkRefused(check, await sendAttachment(ctx, "addrbad"),
+    "Field cc must be an address string or an object with an address");
+  checkRefused(check, await sendAttachment(ctx, "attmissing"), "Attachment 1: content is missing");
+  check("Status von send A: sent 1, failed 2",
+    probe.lastStatus(mark, IDS.sendA) === "sent 1, failed 2", probe.statusTexts(mark, IDS.sendA));
+}
+
 const SCENARIOS = [
   restartSharesOneProbe,
   editorAndRegistry,
@@ -1017,6 +1053,7 @@ const SCENARIOS = [
   fileAccessEnabled,
   urlAccessEnabled,
   malformedEntryAndClosedAgain,
+  addressObjectsAndMissingContent,
 ];
 
 // ctx: { runtime, probe, report, fixtures: { auth, relay, silent, web }, hostFile,

@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- An attachment entry without `content`, `raw`, `path` and `href` fails the
+  message on output 2 with `Attachment 1: content is missing`. The same applies
+  to a `data:` URI without a comma or with more than 52,428,800 characters.
+  Until now such an attachment went out as an empty file and the send succeeded
+  on output 1, where an IMAP acknowledgement can delete the original email. An
+  empty string or Buffer in `content` is still sent as an empty file.
+- A value in `to`, `cc`, `bcc` or `from` that cannot hold an address, such as a
+  number or an object without `address`, fails the message on output 2. Until
+  now it was left out without a notice: the other recipients received the
+  message, `msg.smtpEmail.rejected` stayed empty, and an unusable `from` was
+  replaced by the default sender of the account.
+- A `msg` path with brackets that the node cannot read, such as
+  `payload.to[msg.index]`, fails the message on output 2. Until now the field
+  was treated as empty.
+
+### Fixed
+
+- Recipients given as an object such as
+  `{ "name": "Jane Doe", "address": "jane@example.invalid" }` receive the
+  message. Until now they were left out without a notice. This applies to all
+  address fields, alone or in a list.
+- `msg` paths with brackets such as `payload.to[0]` or
+  `payload["mail address"]` work in every field. Until now they found nothing,
+  so copies, subjects or attachments could be missing from an email that was
+  reported as sent.
+- Each entry of a list of addresses is read on its own. An unclosed quote or
+  comment in one entry no longer makes the entries behind it unusable. A list
+  that was made by splitting `Doe, Jane <jane@example.invalid>` at the comma now
+  lists `Doe` in `msg.smtpEmail.rejected`; Jane still receives the message.
+
 ## 4.0.0 (2026-12-27)
 
 ### Breaking

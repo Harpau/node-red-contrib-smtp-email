@@ -123,7 +123,7 @@ test("normalizeAttachments accepts entries created in another realm", () => {
 test("normalizeAttachments treats empty optional values as not set", () => {
   const entry = {
     filename: "",
-    content: null,
+    content: "hello",
     raw: false,
     contentType: undefined,
     contentDisposition: "",
@@ -135,8 +135,34 @@ test("normalizeAttachments treats empty optional values as not set", () => {
     httpHeaders: undefined,
   };
 
-  assert.deepEqual(normalizeAttachments([entry, {}]), [{}, {}]);
+  assert.deepEqual(normalizeAttachments([entry]), [{ content: "hello" }]);
   assert.deepEqual(normalizeAttachments([{ filename: false, content: "" }]), [{ filename: false }]);
+});
+
+test("normalizeAttachments rejects an entry without content", () => {
+  const entries = [
+    {},
+    { filename: "report.pdf" },
+    { filename: "report.pdf", content: undefined },
+    { filename: "report.pdf", content: null, raw: false, path: "", href: null },
+    { filename: "report.pdf", data: "in a key that is not read" },
+  ];
+
+  for (const entry of entries) {
+    assert.throws(() => normalizeAttachments([entry]), failure("Attachment 1: content is missing"));
+    assert.throws(
+      () => normalizeAttachments([{ content: "ok" }, entry]),
+      failure("Attachment 2: content is missing"),
+    );
+  }
+});
+
+test("normalizeAttachments accepts a file that is empty on purpose", () => {
+  const content = Buffer.alloc(0);
+
+  assert.deepEqual(normalizeAttachments([{ filename: "empty.txt", content }]), [{ filename: "empty.txt", content }]);
+  assert.deepEqual(normalizeAttachments([{ filename: "empty.txt", content: "" }]), [{ filename: "empty.txt" }]);
+  assert.deepEqual(normalizeAttachments([{ path: "data:text/plain," }]), [{ path: "data:text/plain," }]);
 });
 
 test("normalizeAttachments keeps the transfer encoding choices Nodemailer offers", () => {
@@ -317,12 +343,35 @@ test("normalizeAttachments accepts data URIs without any access", () => {
   assert.deepEqual(normalizeAttachments(entries), entries);
 });
 
+// Nodemailer replaces these with an empty file and reports success.
+test("normalizeAttachments rejects data URIs that Nodemailer cannot read", () => {
+  const limit = 50 * 1024 * 1024;
+  const ofLength = (length) => DATA_URI.padEnd(length, "A");
+
+  for (const key of ["path", "href"]) {
+    for (const uri of ["data:", "data:text/plain;base64", "DATA:aGVsbG8="]) {
+      assert.throws(
+        () => normalizeAttachments([{ [key]: uri }]),
+        failure("Attachment 1: data URI contains no data"),
+      );
+    }
+
+    assert.equal(normalizeAttachments([{ [key]: ofLength(limit) }])[0][key].length, limit);
+    assert.throws(
+      () => normalizeAttachments([{ [key]: ofLength(limit + 1) }]),
+      failure("Attachment 1: data URI is too long, pass the data as a Buffer in content"),
+    );
+  }
+});
+
 test("normalizeAttachments does not repeat attachment values in its messages", () => {
   const marker = "PRIVATE-MARKER";
   const entries = [
     { path: `/placeholder/${marker}` },
     { href: `https://internal.example.invalid/${marker}` },
     { path: `/placeholder/${marker}\0` },
+    { path: `data:${marker}` },
+    { filename: marker },
     { filename: { [marker]: marker } },
     { content: { path: `/placeholder/${marker}` } },
     { headers: { [`X ${marker}`]: marker } },

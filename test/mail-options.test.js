@@ -262,7 +262,129 @@ test("buildMailOptions normalizes reply-to header values", () => {
     },
   });
 
-  assert.equal(mailOptions.replyTo, "First <first@example.invalid>, Second <second@example.invalid>");
+  assert.deepEqual(mailOptions.replyTo, ["First <first@example.invalid>", "Second <second@example.invalid>"]);
+});
+
+const ADDRESS_FIELDS = ["to", "cc", "bcc", "from"];
+
+function buildWithField(field, value, path = "input") {
+  return buildMailOptions({
+    msg: { ...createImapMessage(), input: value },
+    account: { from: "forwarder@example.invalid" },
+    fieldConfig: {
+      toSource: "str",
+      toValue: "new-recipient@example.invalid",
+      [`${field}Source`]: "msg",
+      [`${field}Value`]: path,
+    },
+  })[field];
+}
+
+test("buildMailOptions reads addresses from objects", () => {
+  const jane = { name: "Doe, Jane", address: "jane@example.invalid", extra: "dropped" };
+
+  for (const field of [...ADDRESS_FIELDS, "replyTo"]) {
+    assert.deepEqual(buildWithField(field, jane), { name: "Doe, Jane", address: "jane@example.invalid" });
+    assert.deepEqual(
+      buildWithField(field, ["john@example.invalid", jane, [{ address: "max@example.invalid", name: null }]]),
+      [
+        "john@example.invalid",
+        { name: "Doe, Jane", address: "jane@example.invalid" },
+        { name: "", address: "max@example.invalid" },
+      ],
+    );
+    // The shape a mail parser gives to an address header.
+    assert.equal(
+      buildWithField(field, { value: [{ address: "jane@example.invalid", name: "" }], text: "jane@example.invalid" }),
+      "jane@example.invalid",
+    );
+  }
+
+  // Nodemailer may rewrite the object it is given; that must not be the caller's.
+  assert.notEqual(buildWithField("cc", jane), jane);
+  // A name without an address is passed on, so that it is listed as rejected.
+  assert.deepEqual(buildWithField("cc", [{ name: "Jane", address: "" }]), [{ name: "Jane", address: "" }]);
+});
+
+test("buildMailOptions leaves out empty addresses", () => {
+  const empty = [undefined, null, "", false, Buffer.alloc(0), { address: "" }, { text: "", value: [] }];
+
+  for (const value of [...empty, [], empty]) {
+    assert.equal(buildWithField("cc", value), undefined);
+    assert.equal(buildWithField("bcc", value), undefined);
+    assert.equal(buildWithField("from", value), "forwarder@example.invalid");
+    assert.throws(() => buildWithField("to", value), /^Error: Missing configured email recipient$/);
+  }
+
+  assert.deepEqual(buildWithField("cc", [...empty, "jane@example.invalid"]), ["jane@example.invalid"]);
+});
+
+test("buildMailOptions fails instead of dropping a value that holds no address", () => {
+  const marker = "PRIVATE-MARKER";
+  const unusable = [42, true, {}, { email: marker }, { address: 42 }, { name: marker }, new Map([[marker, 1]]), () => marker];
+
+  for (const field of ADDRESS_FIELDS) {
+    for (const value of unusable) {
+      assert.throws(() => buildWithField(field, value), {
+        name: "Error",
+        message: `Field ${field} must be an address string or an object with an address`,
+      });
+      assert.throws(() => buildWithField(field, ["jane@example.invalid", value]), {
+        name: "Error",
+        message: `Field ${field}: entry 2 must be an address string or an object with an address`,
+      });
+    }
+  }
+
+  // A reply address stays optional.
+  assert.deepEqual(buildWithField("replyTo", [42, "jane@example.invalid"]), ["jane@example.invalid"]);
+});
+
+test("buildMailOptions reads msg paths with brackets", () => {
+  const input = {
+    list: ["first@example.invalid", "second@example.invalid"],
+    rows: [{ "mail address": "third@example.invalid" }],
+    "reply-to": "fourth@example.invalid",
+    "a.b": "fifth@example.invalid",
+  };
+  const paths = {
+    "input.list[1]": "second@example.invalid",
+    "msg.input.list[0]": "first@example.invalid",
+    'msg["input"].list[0]': "first@example.invalid",
+    'input.rows[0]["mail address"]': "third@example.invalid",
+    "input.rows[0]['mail address']": "third@example.invalid",
+    'input["reply-to"]': "fourth@example.invalid",
+    "input.reply-to": "fourth@example.invalid",
+    'input["a.b"]': "fifth@example.invalid",
+    "input.list.1": "second@example.invalid",
+  };
+
+  for (const [path, address] of Object.entries(paths)) {
+    assert.equal(buildWithField("cc", input, path), address, path);
+  }
+
+  for (const path of ["input.list[2]", "input.missing[0]", 'input["missing"].list[0]']) {
+    assert.equal(buildWithField("cc", input, path), undefined, path);
+  }
+});
+
+test("buildMailOptions rejects msg paths it cannot read", () => {
+  const invalid = ["input.list[", "input.list[0", "input.list[]", "input.list[x]", "input.list[-1]", "input.list[0]x",
+    "input..list[0]", "input.list[0].", "input.list[msg.index]", 'input["list]', "input[\"list']", "input.list[0] "];
+
+  for (const path of invalid) {
+    assert.throws(() => buildWithField("cc", { list: ["first@example.invalid"] }, path), {
+      name: "Error",
+      message: `Invalid msg path for email field: ${path}`,
+    });
+  }
+
+  for (const path of ['input["__proto__"].polluted', "input['constructor']", "input.prototype[0]"]) {
+    assert.throws(() => buildWithField("cc", {}, path), {
+      name: "Error",
+      message: `Unsafe msg path for email field: ${path}`,
+    });
+  }
 });
 
 test("buildMailOptions omits unusable reply-to objects", () => {
