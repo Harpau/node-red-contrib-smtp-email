@@ -7,9 +7,10 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+## Vorbereitung 4.1.0 (nicht veroeffentlicht)
 
-Stand **28. Dezember 2026**, Branch `claude/recipients-and-empty-attachments`:
+Stand **28. Dezember 2026**,
+[Pull Request 25](https://github.com/Harpau/node-red-contrib-smtp-email/pull/25):
 Zwei Fehler sind behoben, durch die 4.0.0 und fruehere Versionen einen
 unvollstaendigen Versand als Erfolg melden. Ein nachgeschalteter IMAP-Ack konnte
 danach das Original loeschen. Beide wurden vor der Aenderung mit 4.0.0 gegen
@@ -28,9 +29,12 @@ einen lokalen SMTP-Testserver nachgestellt.
   Mails koennen leere Dateien enthalten und sollen weiterleitbar bleiben.
 
 `package.json` steht weiter auf 4.0.0, das Changelog fuehrt die Aenderungen unter
-**Unreleased**. Vorschlag ist **5.0.0**: Nachrichten, die 4.0.0 unvollstaendig
-verschickt, enden jetzt an Ausgang 2, und fuer solche Faelle gab es bisher einen
-Major-Sprung (2.0.0, 3.0.0, 4.0.0). Entschieden ist die Nummer nicht.
+**Unreleased**. Entscheidung des Anwenders vom 28. Dezember 2026: **keine neue
+Hauptversion**. Weil neue Eingabeformen dazukommen, ist 4.1.0 vorgesehen.
+Nachrichten, die 4.0.0 unvollstaendig verschickt, enden damit ohne Major-Sprung
+an Ausgang 2. Der Bereich `^4.0.0` erfasst 4.1.0, `~4.0.x` aus dem
+Palette-Manager nicht. Das Changelog weist deshalb vorab darauf hin. Der Commit
+`eea6151` traegt noch die Kennzeichnung `fix!` aus der Zeit vor der Entscheidung.
 
 Am 28. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
 Arbeitsbaum vor dem Commit:
@@ -42,8 +46,9 @@ Arbeitsbaum vor dem Commit:
   12 Paketdateien wie bei 4.0.0.
 - [Praxistest-Kommando](#praxistest-kommando): alle **20 Szenarien** mit 185
   Einzelpruefungen bestanden, unter **Node-RED 5.0.12** und **4.1.20**.
-- Das lokale Testpaket `5.0.0-test.1` liess sich in einem isolierten Node-RED
-  5.0.12 ueber 4.0.0 hochladen und lief nach dem Neustart.
+- Das lokale Testpaket `4.1.0-test.1` liess sich in einem isolierten Node-RED
+  5.0.12 ueber 4.0.0 hochladen und lief nach dem Neustart, ebenso ueber dem
+  frueheren Testpaket `5.0.0-test.1` mit demselben Code.
 
 Grenzen: Die CI lief fuer diesen Stand noch nicht. Echte Mailanbieter und die
 Oberflaeche des Palette-Managers wurden nicht geprueft, nur dessen

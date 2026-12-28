@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-### Breaking
+Check your flows before upgrading: some messages that were reported as sent
+although a recipient or the content of an attachment was missing now fail on
+output 2.
+
+### Changed
 
 - An attachment entry without `content`, `raw`, `path` and `href` fails the
   message on output 2 with `Attachment 1: content is missing`. The same applies
