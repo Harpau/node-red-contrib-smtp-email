@@ -39,10 +39,13 @@ function closeServer(server, sockets) {
 // mode "noauth": advertises no AUTH and relays without login.
 // Both reject every recipient whose address starts with "rejected".
 // cramReply: offers AUTH CRAM-MD5 only and answers it with this raw line.
+// The returned object can be changed during a run: dataDelayMs holds back the
+// confirmation of a message, rejectData answers messages with this line instead.
 async function startSmtpFixture({ mode, certificate, implicitTls = false, cramReply }) {
   const connections = [];
   const sockets = new Set();
   const secureContext = certificate && tls.createSecureContext(certificate);
+  const fixture = { dataDelayMs: 0, rejectData: null, pendingConfirmations: 0, maxPendingConfirmations: 0 };
 
   function onConnection(connection) {
     let socket = connection;
@@ -57,6 +60,7 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false, cramRe
       rcptAccepted: [],
       rcptRejected: [],
       messages: [],
+      confirmed: 0,
       sawBinary: false,
     };
     connections.push(record);
@@ -65,6 +69,14 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false, cramRe
     });
     socket.on("error", () => {});
     socket.write("220 fixture.example.invalid ESMTP practice fixture\r\n");
+
+    function confirm() {
+      fixture.pendingConfirmations -= 1;
+      if (!socket.destroyed) {
+        record.confirmed += 1;
+        socket.write("250 2.0.0 accepted by practice fixture\r\n");
+      }
+    }
 
     let pending = "";
     let inData = false;
@@ -82,10 +94,21 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false, cramRe
           if (end === -1) {
             return;
           }
-          record.messages.push(Buffer.from(pending.slice(0, end), "latin1").toString("utf8"));
+          const message = Buffer.from(pending.slice(0, end), "latin1").toString("utf8");
           pending = pending.slice(end + 5);
           inData = false;
-          socket.write("250 2.0.0 accepted by practice fixture\r\n");
+          if (fixture.rejectData) {
+            socket.write(`${fixture.rejectData}\r\n`);
+            continue;
+          }
+          record.messages.push(message);
+          fixture.pendingConfirmations += 1;
+          fixture.maxPendingConfirmations = Math.max(fixture.maxPendingConfirmations, fixture.pendingConfirmations);
+          if (fixture.dataDelayMs > 0) {
+            setTimeout(confirm, fixture.dataDelayMs);
+          } else {
+            confirm();
+          }
           continue;
         }
 
@@ -174,14 +197,14 @@ async function startSmtpFixture({ mode, certificate, implicitTls = false, cramRe
   });
 
   const port = await listen(server);
-  return {
+  return Object.assign(fixture, {
     mode,
     port,
     connections,
     mark() { return connections.length; },
     since(mark) { return connections.slice(mark); },
     close() { return closeServer(server, sockets); },
-  };
+  });
 }
 
 // Accepts connections but never sends the SMTP greeting.

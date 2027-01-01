@@ -126,6 +126,10 @@ test("createSmtpTransport uses the injected transport factory", () => {
     tls: {
       rejectUnauthorized: true,
     },
+    // Half a minute to connect. Five minutes of silence, because a server may
+    // scan a message before it confirms it.
+    connectionTimeout: 30000,
+    socketTimeout: 300000,
     disableFileAccess: true,
     disableUrlAccess: true,
   });
@@ -223,4 +227,20 @@ test("sanitizeErrorMessage keeps messages without a secret and its fallback text
   assert.equal(sanitizeErrorMessage(new Error("Connection closed")), "Connection closed");
   assert.equal(sanitizeErrorMessage(new Error(""), ["test-user"]), "SMTP email send failed");
   assert.equal(sanitizeErrorMessage(undefined, ["test-user"]), "SMTP email send failed");
+});
+
+test("sanitizeErrorMessage names the code of an error without a message", () => {
+  const refused = Object.assign(new Error("connect ECONNREFUSED 192.0.2.1:25"), { code: "ECONNREFUSED" });
+  const all = Object.assign(new AggregateError([refused]), { code: "ESOCKET" });
+
+  // Node.js builds this for a host with several addresses. They stay private.
+  assert.equal(sanitizeErrorMessage(all, ["localhost"]), "SMTP email send failed (ECONNREFUSED)");
+  assert.equal(
+    sanitizeErrorMessage(Object.assign(new Error(""), { code: "ETIMEDOUT" })),
+    "SMTP email send failed (ETIMEDOUT)",
+  );
+  assert.equal(
+    sanitizeErrorMessage(Object.assign(new Error(""), { code: "test-password" })),
+    "SMTP email send failed",
+  );
 });

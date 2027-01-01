@@ -3,7 +3,8 @@
 // Scenario catalogue of the Node-RED practice test. Scenarios 1 to 13 follow
 // the list in docs/PROJECT_STATUS.md; 14 and 15 are regression cases added for
 // release 1.0.3, 16 to 19 cover the attachment checks of release 2.0.0, 20 to
-// 22 forwarding cases added later. They run in this order against one runtime
+// 22 forwarding cases added later, 23 to 25 sends under load and while the node
+// stops. They run in this order against one runtime
 // and build on each other: later ones rely on the flow, the stored credentials
 // and the send counters left by earlier ones.
 
@@ -47,6 +48,7 @@ const IDS = Object.freeze({
     addrbad: "a1b2c3d4e5f6001e",
     attmissing: "a1b2c3d4e5f6001f",
     scan: "a1b2c3d4e5f60020",
+    burst: "a1b2c3d4e5f60021",
   }),
 });
 const BOTH = Object.freeze([IDS.sendA, IDS.sendB]);
@@ -66,6 +68,7 @@ const sameJson = (actual, expected) => JSON.stringify(actual) === JSON.stringify
 // Where the attachment scenarios point `path` and `href`. Set once per run, so
 // that every deploy carries the same function node.
 const sources = { file: "", url: "" };
+const BURST_SIZE = 12;
 // Number of debug events before scenario 16, the first attachment scenario.
 let attachmentDebugStart = 0;
 
@@ -167,6 +170,12 @@ function buildFlows({
     "  attmissing: () => [{ filename: 'report.pdf', content: undefined }],",
     "};",
     "const kind = msg.payload;",
+    "if (kind === 'burst') {",
+    `  return [Array.from({ length: ${BURST_SIZE} }, (_, index) => ({`,
+    "    kind, imap: { ackToken: 'practice-ack-token-burst-' + index },",
+    "    email: { topic: index, text: 'Burst message' }, recipients: { to: 'accepted@example.invalid' },",
+    "  }))];",
+    "}",
     "msg.kind = kind;",
     "msg.imap = { ackToken: 'practice-ack-token-' + kind, mailbox: 'INBOX' };",
     "msg.email = {",
@@ -1116,6 +1125,87 @@ async function completeAndCatchNodes({ probe, report: { scenario, check }, fixtu
   }
 }
 
+async function burstSharesFewConnections(ctx) {
+  const { probe, report: { scenario, check }, fixtures: { auth } } = ctx;
+  scenario(23, `Zusatz nach 4.2.0: ${BURST_SIZE} Nachrichten auf einmal, hoechstens drei gleichzeitig`);
+  await deployAccess(ctx, { name: "send A burst" }, "Standardbelegung");
+  const mark = probe.mark();
+  const authMark = auth.mark();
+  auth.dataDelayMs = 150;
+  auth.maxPendingConfirmations = 0;
+  await probe.inject("burst");
+  await waitUntil(() => probe.debugSince(mark).length >= BURST_SIZE, 20000);
+  await settle();
+  auth.dataDelayMs = 0;
+
+  const debug = probe.debugSince(mark);
+  const delivered = auth.since(authMark).flatMap((c) => c.messages);
+  check("alle Nachrichten an Ausgang 1",
+    debug.length === BURST_SIZE && debug.every((d) => d.nodeId === IDS.dbg1), debug.map((d) => d.name));
+  check("jede Nachricht genau einmal zugestellt, mit einer Zahl als Betreff",
+    sameJson(delivered.map((data) => Number((/^Subject: (\d+)\r?$/m.exec(data) || [])[1])).sort((a, b) => a - b),
+      Array.from({ length: BURST_SIZE }, (_, index) => index)), delivered.length);
+  check("jede Nachricht behaelt ihr eigenes Ack-Token",
+    new Set(debug.map((d) => d.msg.imap.ackToken)).size === BURST_SIZE, debug.map((d) => d.msg.imap));
+  check("der Server hatte nie mehr als drei Nachrichten gleichzeitig in Arbeit",
+    auth.maxPendingConfirmations === 3, auth.maxPendingConfirmations);
+  check(`Status von send A: sent ${BURST_SIZE}`,
+    probe.lastStatus(mark, IDS.sendA) === `sent ${BURST_SIZE}`, probe.statusTexts(mark, IDS.sendA));
+}
+
+// Starts a send and returns once the server holds the message unconfirmed.
+async function startSlowSend({ probe, fixtures: { auth } }) {
+  auth.dataDelayMs = 1500;
+  await probe.inject("plain");
+  if (!await waitUntil(() => auth.pendingConfirmations === 1, 10000)) {
+    throw new HarnessError("Der Testserver hat die Nachricht nicht erhalten");
+  }
+  auth.dataDelayMs = 0;
+}
+
+async function deployDuringSend(ctx) {
+  const { probe, report: { scenario, check }, fixtures: { auth } } = ctx;
+  scenario(24, "Zusatz nach 4.2.0: Deploy des Send-Nodes waehrend eines Versands");
+  const mark = probe.mark();
+  const authMark = auth.mark();
+  await startSlowSend(ctx);
+  await probe.deploy(buildFlows({
+    acctPort: auth.port, sendBName: "send B renamed", sendAAccess: { name: "send A replaced" },
+  }), "nodes");
+  const [connection] = auth.since(authMark);
+  check("der Deploy wartet, bis der Server die laufende Mail bestaetigt hat",
+    connection.confirmed === 1, connection);
+  check("send A erreicht danach connected",
+    await probe.waitForStatus([IDS.sendA], "connected", mark, 20000), probe.statusTexts(mark, IDS.sendA));
+  // Without waiting for the send, its result and status would arrive only now.
+  await probe.waitForOutput(mark);
+  await settle();
+  const debug = probe.debugSince(mark);
+  check("das Ergebnis kommt an Ausgang 1 an, mit Ack-Token",
+    debug.length === 1 && debug[0].nodeId === IDS.dbg1
+      && debug[0].msg.imap.ackToken === "practice-ack-token-plain", debug);
+  check("der ersetzte Node ueberschreibt den Status des neuen nicht",
+    sameJson(probe.statusTexts(mark, IDS.sendA), ["sending", "connecting", "connected"]),
+    probe.statusTexts(mark, IDS.sendA));
+}
+
+async function shutdownDuringSend(ctx) {
+  const { runtime, report: { scenario, check }, fixtures: { auth } } = ctx;
+  scenario(25, "Zusatz nach 4.2.0: Node-RED wird waehrend eines Versands beendet");
+  const authMark = auth.mark();
+  await startSlowSend(ctx);
+  const node = runtime.current;
+  runtime.closeComms();
+  await runtime.stop();
+  const [connection] = auth.since(authMark);
+  check("Node-RED beendet sich erst, nachdem der Server die Mail bestaetigt hat",
+    connection.confirmed === 1, connection);
+  check("Node-RED beendet sich selbst, ohne Fehler im Log",
+    node.exit.code === 0 && !/\[error\]|Close timed out/i.test(node.log), { exit: node.exit });
+  await runtime.start();
+  await runtime.openComms();
+}
+
 const SCENARIOS = [
   restartSharesOneProbe,
   editorAndRegistry,
@@ -1139,6 +1229,9 @@ const SCENARIOS = [
   addressObjectsAndMissingContent,
   scannedEmailWithoutReplyTo,
   completeAndCatchNodes,
+  burstSharesFewConnections,
+  deployDuringSend,
+  shutdownDuringSend,
 ];
 
 // ctx: { runtime, probe, report, fixtures: { auth, relay, silent, web }, hostFile,

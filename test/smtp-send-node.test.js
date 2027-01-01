@@ -429,6 +429,8 @@ test("smtp send node sends mapped fields through an injected transport", async (
       user: "test-user",
       pass: "test-password",
     },
+    connectionTimeout: 30000,
+    socketTimeout: 300000,
     disableFileAccess: true,
     disableUrlAccess: true,
   });

@@ -326,6 +326,26 @@ test("smtp account editor keeps credentials out of defaults", () => {
   assert.doesNotMatch(defaultsMatch.groups.defaults, /\bpassword\b/);
 });
 
+test("smtp account editor accepts a port number or an environment variable", () => {
+  const type = "smtp-email account";
+  const html = readProjectFile(getHtmlPathForRuntimePath(getRegistryNodes()[type]));
+  let editor;
+  vm.runInNewContext(getEditorRegistrationSource(html, type), {
+    RED: { nodes: { registerType(name, definition) { editor = definition; } } },
+  });
+  const { validate } = editor.defaults.port;
+
+  for (const port of [587, "587", " 587 ", "1", "65535", "${SMTP_PORT}"]) {
+    assert.equal(validate(port), true, String(port));
+  }
+  for (const port of [0, "0", "65536", "99999", "-25", "25.5", "", undefined, "smtp", "${SMTP PORT}", " ${SMTP_PORT}", "x${SMTP_PORT}"]) {
+    assert.equal(validate(port), false, String(port));
+  }
+
+  // A number field shows and saves ${SMTP_PORT} as an empty value.
+  assert.match(html, /<input type="text" id="node-config-input-port"/);
+});
+
 test("editing imported SMTP TLS settings preserves the account transport policy", () => {
   const { buildTransportOptions } = require("../lib/smtp-transport");
   const type = "smtp-email account";
@@ -334,7 +354,7 @@ test("editing imported SMTP TLS settings preserves the account transport policy"
     (match) => [match[1], { checked: false, indeterminate: false }]));
   let editor;
   vm.runInNewContext(getEditorRegistrationSource(html, type), {
-    RED: { nodes: { registerType(name, definition) { editor = definition; } }, validators: { number() {} } },
+    RED: { nodes: { registerType(name, definition) { editor = definition; } } },
     document: { getElementById(id) { return inputs.get(id); } },
   });
   const account = { _def: editor, host: "smtp.example.invalid", port: 587 };

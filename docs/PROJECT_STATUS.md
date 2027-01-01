@@ -7,6 +7,53 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
+## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+
+Stand **1. Januar 2027**, Branch `claude/send-reliability`: die Versandfehler und
+kleineren Fehler, die nach 4.2.0 aus der Revision offen waren. Alle wurden mit
+dem Code von 4.2.0 nachgestellt.
+
+- **Viele Nachrichten auf einmal:** 50 Nachrichten oeffneten 50 Verbindungen.
+  Alle Send-Nodes eines Accounts versenden jetzt zusammen hoechstens drei
+  gleichzeitig, weitere warten (`lib/send-slots.js`). Drei, weil
+  [Microsoft 365](https://learn.microsoft.com/en-us/troubleshoot/exchange/send-emails/smtp-submission-improvements)
+  je Postfach nicht mehr erlaubt. Eine Verbindung, die sich gerade abmeldet, kann
+  kurz mit der naechsten ueberlappen. Ein Pool von Nodemailer wurde nicht
+  verwendet: Die Freigaben fuer Dateien und URLs gelten je Send-Node, ein Pool
+  haette sie je Account.
+- **Fristen:** 30 Sekunden bis zur fertigen Verbindung statt 2 Minuten, 5 Minuten
+  ohne Antwort statt 10. Kuerzer waere riskant: Prueft der Server die Mail noch,
+  meldet der Node einen Fehler fuer eine zugestellte Mail.
+- **Deploy und Beenden:** Der Node beendet angenommene Nachrichten, hoechstens 10
+  Sekunden lang. Danach enden wartende an Ausgang 2, mit einer Warnung im Log.
+  Ein ersetzter Node ueberschreibt den Status des neuen nicht mehr. Bei einem
+  Full Deploy verwirft Node-RED das Ergebnis weiterhin, weil es auch die Nodes
+  dahinter stoppt; das ist in README und Hilfe beschrieben.
+- **Absender:** Ohne Absender im Send-Node und im Account bricht der Versand ab.
+  Bisher ging die Mail ohne From und mit leerem Rueckweg hinaus.
+- **Zahlen** in `subject`, `text` und `html` werden versendet.
+- **Port:** Der Editor behaelt `${SMTP_PORT}` und weist Werte ausserhalb von 1 bis
+  65535 ab.
+- **Fehlermeldung ohne Text:** Ist `localhost` nicht erreichbar, nennt die Meldung
+  den Code, zum Beispiel `ECONNREFUSED`.
+
+`package.json` steht noch auf 4.2.0, das Changelog fuehrt die Aenderungen unter
+**Unreleased**. Als naechste Version ist **4.3.0** festgelegt. Ein lokales
+Testpaket `4.3.0-test.1` liegt im Repository-Verzeichnis und wird nicht
+eingecheckt.
+
+Nachweise vom 1. Januar 2027:
+
+- `npm test`: 182 von 182 bestanden, 14 davon neu. Mit dem Code von 4.2.0
+  schlagen alle neuen Tests fehl.
+- Praxistest unter Node-RED 5.0.12 und 4.1.20: je 25 Szenarien mit 214
+  Einzelpruefungen, 0 fehlgeschlagen. Mit dem Code von 4.2.0 schlagen die
+  Szenarien 23 bis 25 fehl.
+- Die Frist fuer den Verbindungsaufbau wurde gegen einen stummen Server gemessen:
+  Abbruch nach 30 Sekunden. Eine Begruessung nach 20 Sekunden reicht noch aus.
+- Die Frist von 5 Minuten ist nur als Einstellung geprueft, nicht abgewartet.
+  Gegen Microsoft 365 oder einen anderen echten Anbieter wurde nicht getestet.
+
 ## Bestaetigte Veroeffentlichung
 
 | Eintrag | Bestaetigter Wert |
@@ -748,6 +795,14 @@ Bei weiteren Aenderungen besonders erhalten:
 - Ein `complete`-Node loest auch nach einem Fehlversand aus, ein `catch`-Node
   nicht. README und Hilfe warnen vor `imap email ack` hinter einem
   `complete`-Node.
+- Ohne Absender im Send-Node und im Account bricht der Versand ab. Der
+  Benutzername des Kontos wird nie von selbst zum Absender.
+- Alle Send-Nodes eines Accounts versenden zusammen hoechstens drei Nachrichten
+  gleichzeitig. Die Frist von 5 Minuten ohne Antwort schuetzt vor doppelten Mails
+  und ist deshalb so lang.
+- Ein geschlossener Send-Node setzt keinen Status mehr. Er beendet angenommene
+  Nachrichten, hoechstens 10 Sekunden lang; danach werden wartende abgebrochen
+  und als Warnung ohne Fehlertext gezaehlt.
 - Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen.
   `lib/attachments.js` prueft jeden Eintrag vor dem Verbindungsaufbau und gibt
   Nodemailer nur typgepruefte Kopien der in der README genannten Schluessel.
@@ -1267,6 +1322,17 @@ Seit der Vorbereitung von 4.2.0 sind es 22 Szenarien mit 201 Einzelpruefungen:
     und nach Fehlversand aus, `msg.smtpEmail.error` unterscheidet beides;
     `catch` meldet nichts.
 
+Nach 4.2.0 kamen drei dazu; zusammen sind es 25 Szenarien mit 214
+Einzelpruefungen:
+
+23. Zwoelf Nachrichten auf einmal, mit Zahlen als Betreff: alle genau einmal
+    zugestellt, hoechstens drei gleichzeitig in Arbeit.
+24. Deploy des Send-Nodes waehrend eines Versands: Der Deploy wartet auf die
+    Bestaetigung des Servers, das Ergebnis erreicht Ausgang 1, und der Status des
+    neuen Nodes bleibt stehen.
+25. Beenden von Node-RED waehrend eines Versands: Die Mail wird noch bestaetigt,
+    der Prozess endet danach selbst.
+
 Die Szenarien 16 bis 19 verwenden zusaetzlich einen HTTP-Testserver auf
 `127.0.0.1` und eine Datei im temporaeren Verzeichnis. `--control` zeigt am
 Paket 1.0.2 auch die Fehler hinter Szenario 16 und 17: Datei und URL werden
@@ -1301,6 +1367,7 @@ Sichtpruefung des Editors im Browser bleibt ein manueller Schritt mit `--serve`.
 | `nodes/smtp-email-send.js` und `.html` | Versand, Statusprioritaet, Editor und Hilfe |
 | `lib/mail-options.js` | Feldbasierte Send-Planung und Validierung |
 | `lib/attachments.js` | Typpruefung der Attachment-Eintraege, Sperre fuer Datei- und URL-Zugriff |
+| `lib/send-slots.js` | Begrenzung gleichzeitiger Sendungen je Account |
 | `lib/smtp-transport.js` | Transport, Verbindungspruefung, Timeouts und sichere Fehler |
 | `test/` | Mit `npm test` reproduzierbare Tests; die SMTP-Integrationstests erzeugen vorab einen TLS Secure Context und mit `openssl` ein Testzertifikat |
 | `scripts/practice-test/` | Node-RED-Praxistest als Kommando (`run.js`), siehe [Praxistest-Kommando](#praxistest-kommando); nicht im npm-Paket, nicht Teil von `npm test` |

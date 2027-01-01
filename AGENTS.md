@@ -101,7 +101,7 @@ Standardbelegung:
 
 Die Standardbelegung fuer Inhalt, Betreff, Reply-To und Attachments entspricht der dokumentierten Ausgabe von `imap email in`. Empfaengerfelder bleiben bewusst leer, damit nicht versehentlich an urspruengliche Empfaenger weitergesendet wird. Der Nutzer setzt den neuen Empfaenger zum Beispiel als festen String oder konfiguriert einen passenden `msg`-Pfad.
 
-Wenn `from` leer bleibt, wird die Default-Absenderadresse des SMTP-Accounts verwendet.
+Wenn `from` leer bleibt, wird die Default-Absenderadresse des SMTP-Accounts verwendet. Fehlt auch sie, bricht der Versand mit einer klaren Fehlermeldung ab; der Benutzername des Kontos wird nie von selbst zum Absender.
 
 Liefert die Standardbelegung von `replyTo` keine Adresse, verwendet der Node `msg.email.from`, damit Antworten auf eine weitergeleitete Mail den Originalabsender erreichen. Das gilt nur fuer den Standardpfad `msg.email.header.reply-to`; jede andere Einstellung, auch ein leeres Feld, gilt wie konfiguriert.
 
@@ -114,6 +114,12 @@ Adressfelder nehmen Strings, Objekte mit `address` und optionalem `name` sowie L
 Attachment-Eintraege koennen aus nicht vertrauenswuerdigen Daten stammen. `lib/attachments.js` prueft deshalb jeden Eintrag vor dem Verbindungsaufbau und uebergibt Nodemailer nur typgepruefte Kopien der in README.md genannten Schluessel; alle anderen Schluessel entfallen, `tls` wird abgelehnt. Ein fehlerhafter Eintrag oder einer ohne Inhalt bricht mit einer klaren Fehlermeldung ab, die keine Werte aus dem Eintrag wiederholt. Ein leerer String oder Buffer in `content` ist eine gewollt leere Datei und wird versendet.
 
 Datei- und URL-Zugriff ueber `path` und `href` ist standardmaessig gesperrt, auch fuer vor dieser Option gespeicherte Nodes. Freigeben laesst er sich nur je Send-Node ueber die Optionen `allowFileAccess` und `allowUrlAccess`. Zusaetzlich setzt der Versandtransport Nodemailers `disableFileAccess` und `disableUrlAccess`, solange die jeweilige Option nicht aktiv ist.
+
+`subject`, `text` und `html` nehmen Strings, Buffer und Zahlen an. Booleans gelten als leer, weil `imap email in` `html` ohne HTML-Teil auf `false` setzt.
+
+Alle Send-Nodes eines Accounts versenden zusammen hoechstens drei Nachrichten gleichzeitig (`lib/send-slots.js`), weitere warten in ihrer Reihenfolge. Microsoft 365 erlaubt drei Verbindungen je Postfach. Die Versandfristen stehen in `lib/smtp-transport.js`: 30 Sekunden bis zur fertigen Verbindung, 5 Minuten ohne Antwort. Die zweite Frist nicht ohne Grund kuerzen: Bricht der Node ab, waehrend der Server die Mail noch prueft, gilt eine zugestellte Mail als Fehler und wird bei einer Wiederholung doppelt versendet.
+
+Beim Schliessen beendet der Send-Node angenommene Nachrichten, hoechstens 10 Sekunden lang und damit innerhalb der 15 Sekunden, die Node-RED einem Node gibt. Danach enden wartende Nachrichten an Ausgang 2, und ihre Anzahl steht als Warnung im Log. Ein geschlossener Node setzt keinen Status mehr. Ins Log gehoeren weder Fehlertexte noch Adressen.
 
 Falls die empfangene Message keine ausreichend strukturierte Mail fuer die konfigurierte Feldbelegung enthaelt, muss der Node mit einer klaren Fehlermeldung abbrechen.
 
@@ -244,6 +250,8 @@ Tests muessen insbesondere abdecken:
 - Attachments
 - Typpruefung der Attachment-Eintraege sowie gesperrter und freigegebener Datei- und URL-Zugriff, auch mit echtem Nodemailer gegen lokale Fixtures
 - CC, BCC und Reply-To, auch der Rueckfall auf den Originalabsender
+- fehlender Absender sowie Zahlen in `subject`, `text` und `html`
+- Begrenzung gleichzeitiger Sendungen je Account, Schliessen waehrend eines Versands und abgebrochene wartende Nachrichten, auch mit echtem Nodemailer gegen lokale Testserver
 - Mails nur mit Attachment; ein Attachment darf dabei weder Empfaenger noch Kopfzeilen der Mail bestimmen
 - TLS- und Anmeldepflicht fuer Konten mit Zugangsdaten in Startpruefung und Versand, auch mit echtem Nodemailer gegen lokale Testserver
 - keine Zugangsdaten in Fehlern oder Logs

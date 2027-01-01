@@ -38,7 +38,7 @@ Restart Node-RED after installation so the new nodes appear in the palette.
 settings:
 
 - SMTP host, for example `smtp.example.invalid`
-- SMTP port
+- SMTP port, a number or an environment variable such as `${SMTP_PORT}`
 - TLS from connection start or a STARTTLS upgrade
 - certificate validation
 - default sender address, for example `forwarder@example.invalid`
@@ -133,6 +133,36 @@ The sent and failed counts are kept in memory per node instance and reset on
 deploy or restart. Status text does not include SMTP hosts, account values,
 recipient addresses or SMTP error details.
 
+### Connections and time limits
+
+Each message uses a connection of its own. All send nodes with the same account
+together send at most three messages at the same time, because mail servers limit
+the number of connections. Further messages wait for their turn in the order in
+which they arrived.
+
+A send fails on output 2:
+
+- after 30 seconds if the connection is not ready by then
+- after 5 minutes without an answer from the server
+
+In the second case the server may have accepted the message without confirming
+it. The email can then arrive although the node reports a failure, and sending it
+again can deliver it twice.
+
+### Deploying during a send
+
+If a deploy or a shutdown of Node-RED stops a send node, the node first finishes
+the messages it has accepted, for at most 10 seconds. After that, messages still
+waiting for a connection are not sent: they fail on output 2, and their number
+appears as a warning in the Node-RED log. A send that is already running
+continues, unless Node-RED itself ends.
+
+A full deploy stops the nodes behind the send node as well. Node-RED then drops
+the result of a send that ends during the deploy, even if the email was sent. An
+`imap email ack` is not reached in this case, and a later fetch can forward the
+same email again. Deploying only modified nodes avoids this as long as the nodes
+behind the send node are unchanged.
+
 ## Field Sources
 
 The send node has no global compose or forward mode. Each outgoing email field
@@ -146,7 +176,11 @@ Use brackets for list entries and for names with spaces or dots:
 `payload.to[0]`, `payload["mail address"]`. Only a number or a quoted name can
 stand in brackets; `payload.to[msg.index]` fails the message on output 2.
 Empty optional fields are omitted. If `from` is empty, the account default
-sender is used.
+sender is used. If that is empty too, the message fails on output 2 with
+`Missing sender address`.
+
+`subject`, `text` and `html` take strings, Buffers and numbers. A value of
+another type, such as an object or `false`, counts as empty.
 
 Default field mapping:
 

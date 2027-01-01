@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+Check your flows before upgrading: a message without a sender address now fails
+on output 2. Set **From** in the SMTP account or in the send node.
+
+### Changed
+
+- All send nodes with the same account together send at most three messages at
+  the same time. Further messages wait for their turn. Until now a burst of 50
+  messages opened 50 connections at once, and many servers refuse that.
+- A send fails if the connection is not ready after 30 seconds or if the server
+  does not answer for 5 minutes. Until now the limits were 2 and 10 minutes.
+- A send node that is stopped by a deploy or a shutdown first finishes its
+  messages, for at most 10 seconds. Messages still waiting after that fail on
+  output 2, and their number appears in the Node-RED log. Until now a shutdown
+  cut off running sends.
+- A message fails on output 2 with `Missing sender address` if neither the send
+  node nor the account has a sender. Until now it went out without a From header
+  and with an empty return path.
+- Nodemailer `^11.4.1`, Node.js `>=22.0.0` and Node-RED `>=4.0.0` remain
+  required.
+
+### Fixed
+
+- After a deploy, a send of the previous node instance no longer overwrites the
+  status of the new one.
+- Numbers in `subject`, `text` and `html`, such as a sensor reading in
+  `msg.payload`, are sent. Until now they were left out without a notice.
+- The port of an account can be an environment variable such as `${SMTP_PORT}`.
+  Until now opening and saving the account in the editor cleared it. The editor
+  also marks ports outside 1 to 65535 as invalid.
+- If a host with several addresses, such as `localhost`, cannot be reached, the
+  error names the reason, for example `SMTP email send failed (ECONNREFUSED)`.
+
 ## 4.2.0 (2027-01-01)
 
 ### Changed

@@ -1,6 +1,7 @@
 "use strict";
 
 const { MAIL_FIELDS, buildMailOptions } = require("../lib/mail-options");
+const { requestSendSlot } = require("../lib/send-slots");
 const { createSmtpTransport, sanitizeErrorMessage, verifySmtpAccount } = require("../lib/smtp-transport");
 
 const STATUS = Object.freeze({
@@ -10,6 +11,11 @@ const STATUS = Object.freeze({
   sending: Object.freeze({ fill: "blue", shape: "dot", text: "sending" }),
   sent: Object.freeze({ fill: "green", shape: "dot", text: "sent" }),
 });
+
+// Node-RED gives a node 15 seconds to close. Stay below that, so that a deploy
+// neither hangs on a slow mail server nor reports an error.
+const CLOSE_WAIT_MS = 10000;
+const STOPPED_MESSAGE = "The node was stopped before the message was sent";
 
 const VERIFICATION_STATUS_TEXTS = new Set([
   "connected",
@@ -84,6 +90,12 @@ function setCountStatus(node, statusName) {
   }
 }
 
+function warn(node, text) {
+  if (typeof node.warn === "function") {
+    node.warn(text);
+  }
+}
+
 function getFieldConfig(config) {
   return MAIL_FIELDS.reduce((fieldConfig, field) => {
     fieldConfig[`${field}Source`] = config[`${field}Source`];
@@ -117,14 +129,25 @@ module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
     this.buildMailOptions = buildMailOptions;
     this.sentCount = 0;
     this.failedCount = 0;
+    const openSlots = new Set();
     let closed = false;
     let receivedInput = false;
+    let finishClose;
+
+    // A node that is being replaced must not overwrite the status of its
+    // successor, which has the same id.
+    function showStatus(setter, statusName) {
+      if (!closed) {
+        setter(node, statusName);
+      }
+    }
 
     this.on("input", async function handleInput(msg, send, done) {
       receivedInput = true;
       const nodeSend = typeof send === "function" ? send : node.send.bind(node);
       let accountNode;
       let transport;
+      let slot;
       let statusName = "failed";
 
       try {
@@ -146,13 +169,17 @@ module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
           attachmentAccess: node.attachmentAccess,
           transportFactory: runtimeOptions.transportFactory,
         });
-        setStatus(node, "sending");
+        showStatus(setStatus, "sending");
+
+        slot = requestSendSlot(accountNode);
+        openSlots.add(slot);
+        await slot.ready;
 
         const info = await transport.sendMail(mailOptions);
 
         msg.smtpEmail = buildSmtpEmailMetadata(info);
         node.sentCount += 1;
-        setCountStatus(node, "sent");
+        showStatus(setCountStatus, "sent");
         nodeSend([msg, null]);
       } catch (error) {
         msg.smtpEmail = {
@@ -160,25 +187,56 @@ module.exports = function registerSmtpEmailSendNode(RED, runtimeOptions = {}) {
         };
         if (statusName === "failed") {
           node.failedCount += 1;
-          setCountStatus(node, statusName);
+          showStatus(setCountStatus, statusName);
         } else {
-          setStatus(node, statusName);
+          showStatus(setStatus, statusName);
+        }
+        // Node-RED may have stopped the node behind output 2 already. The error
+        // stays out of the log, since a server reply can name addresses.
+        if (closed && !slot?.canceled) {
+          warn(node, "An email failed while the node was being stopped");
         }
         nodeSend([null, msg]);
       } finally {
         closeTransport(transport);
+        slot?.release();
+        openSlots.delete(slot);
       }
 
       if (typeof done === "function") {
         done();
+      }
+
+      if (openSlots.size === 0) {
+        finishClose?.();
       }
     });
 
     this.on("close", function handleClose(removed, done) {
       closed = true;
 
-      if (typeof done === "function") {
-        done();
+      // Let running sends end, so that the next instance does not send next to
+      // them and a shutdown does not cut them off.
+      const timer = setTimeout(() => {
+        const canceled = [...openSlots].filter((slot) => slot.cancel(new Error(STOPPED_MESSAGE)));
+
+        if (canceled.length > 0) {
+          warn(node, `Waiting emails not sent because the node was stopped: ${canceled.length}`);
+        }
+        finishClose();
+      }, runtimeOptions.closeWaitMs ?? CLOSE_WAIT_MS);
+
+      finishClose = () => {
+        clearTimeout(timer);
+        finishClose = undefined;
+
+        if (typeof done === "function") {
+          done();
+        }
+      };
+
+      if (openSlots.size === 0) {
+        finishClose();
       }
     });
 

@@ -82,7 +82,7 @@ test("buildMailOptions passes attachments as checked copies and keeps msg unchan
 
   const mailOptions = buildMailOptions({
     msg,
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
   });
 
@@ -103,7 +103,7 @@ test("buildMailOptions passes attachments as checked copies and keeps msg unchan
 test("buildMailOptions rejects malformed attachment entries", () => {
   const build = (attachments) => buildMailOptions({
     msg: createImapMessage({ attachments }),
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
   });
 
@@ -123,7 +123,7 @@ test("buildMailOptions refuses file and URL attachments unless access is enabled
   const urlAttachment = { href: "https://files.example.invalid/report.pdf" };
   const build = (attachments, attachmentAccess) => buildMailOptions({
     msg: createImapMessage({ attachments }),
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
     attachmentAccess,
   });
@@ -154,11 +154,11 @@ test("buildMailOptions never copies access switches from msg into mail options",
 
   const mailOptions = buildMailOptions({
     msg,
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid" },
   });
 
-  assert.deepEqual(Object.keys(mailOptions).sort(), ["attachments", "html", "replyTo", "subject", "text", "to"]);
+  assert.deepEqual(Object.keys(mailOptions).sort(), ["attachments", "from", "html", "replyTo", "subject", "text", "to"]);
   assert.deepEqual(mailOptions.attachments, [{ filename: "note.txt", content: "hello" }]);
 });
 
@@ -191,7 +191,7 @@ test("buildMailOptions falls back to account.from instead of msg.email.from by d
 test("buildMailOptions can use fixed strings for ordinary mail fields", () => {
   const mailOptions = buildMailOptions({
     msg: createImapMessage(),
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: {
       toSource: "str",
       toValue: "new-recipient@example.invalid",
@@ -208,6 +208,7 @@ test("buildMailOptions can use fixed strings for ordinary mail fields", () => {
 
   assert.deepEqual(mailOptions, {
     to: "new-recipient@example.invalid",
+    from: "forwarder@example.invalid",
     replyTo: "reply@example.invalid",
     subject: "Fixed subject",
     text: "Fixed text",
@@ -218,7 +219,7 @@ test("buildMailOptions rejects fixed string attachments", () => {
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),
-      account: {},
+      account: { from: "forwarder@example.invalid" },
       fieldConfig: {
         toSource: "str",
         toValue: "new-recipient@example.invalid",
@@ -234,7 +235,7 @@ test("buildMailOptions rejects attachment msg paths that do not resolve to array
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),
-      account: {},
+      account: { from: "forwarder@example.invalid" },
       fieldConfig: {
         toSource: "str",
         toValue: "new-recipient@example.invalid",
@@ -255,7 +256,7 @@ test("buildMailOptions normalizes reply-to header values", () => {
 
   const mailOptions = buildMailOptions({
     msg,
-    account: {},
+    account: { from: "forwarder@example.invalid" },
     fieldConfig: {
       toSource: "str",
       toValue: "new-recipient@example.invalid",
@@ -454,7 +455,7 @@ test("buildMailOptions rejects unsafe msg paths", () => {
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),
-      account: {},
+      account: { from: "forwarder@example.invalid" },
       fieldConfig: {
         toSource: "msg",
         toValue: "__proto__.polluted",
@@ -494,7 +495,7 @@ test("buildMailOptions requires recipient and some content", () => {
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),
-      account: {},
+      account: { from: "forwarder@example.invalid" },
       fieldConfig: {
         toSource: "str",
         toValue: "",
@@ -506,7 +507,7 @@ test("buildMailOptions requires recipient and some content", () => {
   assert.throws(
     () => buildMailOptions({
       msg: createImapMessage(),
-      account: {},
+      account: { from: "forwarder@example.invalid" },
       fieldConfig: {
         toSource: "str",
         toValue: "new-recipient@example.invalid",
@@ -518,6 +519,47 @@ test("buildMailOptions requires recipient and some content", () => {
     }),
     /No email content to send/,
   );
+});
+
+test("buildMailOptions requires a sender from the send node or the account", () => {
+  const build = (account, fieldConfig) => buildMailOptions({
+    msg: { ...createImapMessage(), sender: "node@example.invalid" },
+    account,
+    fieldConfig: { toSource: "str", toValue: "new-recipient@example.invalid", ...fieldConfig },
+  });
+  const missing = /^Error: Missing sender address: set From in the SMTP account or the send node$/;
+
+  for (const account of [{}, { from: "" }, { from: undefined }]) {
+    assert.throws(() => build(account), missing);
+    assert.throws(() => build(account, { fromSource: "msg", fromValue: "nowhere" }), missing);
+    assert.equal(build(account, { fromSource: "msg", fromValue: "sender" }).from, "node@example.invalid");
+  }
+
+  // The login name is a credential and never becomes the sender by itself.
+  assert.throws(() => build({ credentials: { username: "login@example.invalid", password: "placeholder" } }), missing);
+});
+
+test("buildMailOptions sends numbers as text", () => {
+  const build = (value, fields = ["subject", "text", "html"]) => buildMailOptions({
+    msg: { value },
+    account: { from: "forwarder@example.invalid" },
+    fieldConfig: {
+      toSource: "str",
+      toValue: "new-recipient@example.invalid",
+      ...Object.fromEntries(fields.flatMap((field) => [[`${field}Source`, "msg"], [`${field}Value`, "value"]])),
+    },
+  });
+
+  for (const [value, text] of [[21.5, "21.5"], [0, "0"], [-3, "-3"], [12n, "12"]]) {
+    const { subject, text: body, html } = build(value);
+
+    assert.deepEqual([subject, body, html], [text, text, text]);
+  }
+
+  // imap email in sets html to false if an email has no HTML part.
+  for (const value of [false, true, Number.NaN, Number.POSITIVE_INFINITY, {}]) {
+    assert.throws(() => build(value), /^Error: No email content to send$/);
+  }
 });
 
 test("buildMailOptions does not mutate msg or imap ack tokens", () => {
