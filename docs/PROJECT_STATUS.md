@@ -7,11 +7,18 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+## Vorbereitung 4.2.0 (nicht veroeffentlicht)
 
-Stand **28. Dezember 2026**, Branch `claude/forwarding-sender-and-attachments`:
-drei Befunde der Revision zum Weiterleiten empfangener Mails. Die ersten beiden
-wurden mit dem Code von 4.1.0 nachgestellt, der dritte in Node-RED.
+Stand **1. Januar 2027**: Version 4.2.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 4.1.0. Nach der Veroeffentlichung ersetzt
+der bestaetigte Release-Stand im naechsten Abschnitt diesen hier.
+
+4.2.0 setzt drei Befunde der Revision zum Weiterleiten empfangener Mails um. Die
+ersten beiden wurden mit dem Code von 4.1.0 nachgestellt, der dritte in Node-RED.
+Der Code liegt seit dem
+[Pull Request 28](https://github.com/Harpau/node-red-contrib-smtp-email/pull/28)
+auf `main` (`18a74bf`).
 
 - **Antworten an den Originalabsender:** Liefert die Standardbelegung von
   `replyTo` keine Adresse, verwendet der Node `msg.email.from`. Bisher stand der
@@ -29,29 +36,56 @@ wurden mit dem Code von 4.1.0 nachgestellt, der dritte in Node-RED.
   meldet nichts. Das Verhalten ist unveraendert und jetzt in README und Hilfe
   beschrieben, mit der Warnung vor `imap email ack` hinter einem `complete`-Node.
 
-Entscheidung des Anwenders vom 28. Dezember 2026: Die naechste Version wird
-**4.2.0**. `package.json` steht noch auf 4.1.0, das Changelog fuehrt die
-Aenderungen unter **Unreleased**.
+Die Versionsnummer 4.2.0 hat der Anwender am 28. Dezember 2026 gewaehlt. Der
+Bereich `^4.0.0` erfasst sie, `~4.1.x` aus dem Palette-Manager nicht.
 
-Am 28. Dezember 2026 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
+Nodemailer bleibt bei `^11.4.1`. 11.4.1 war am 1. Januar 2027 die neueste
+Version, und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
+
+Am 1. Januar 2027 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
 Arbeitsbaum vor dem Commit:
 
-- `npm install`, `npm test`: **168 Tests**, davon 7 neu. Mit dem alten
-  `lib/mail-options.js` schlagen fuenf der neuen fehl; die uebrigen zwei sichern,
-  wann kein Reply-To gesetzt wird. Ohne den leeren Textteil schlagen drei fehl.
-- `npm audit`: keine bekannten Sicherheitsluecken. `npm run pack:check`:
-  12 Paketdateien wie bei 4.1.0. `git diff --check` ohne Befund.
-- [Praxistest-Kommando](#praxistest-kommando): alle **22 Szenarien** mit 201
-  Einzelpruefungen bestanden, unter **Node-RED 5.0.12** und **4.1.20**.
-- Eine Mail, deren einziger Inhalt ein PDF ist, wurde mit dem Mailparser des
-  IMAP-Pakets gelesen, verarbeitet und wieder gelesen: Das PDF kam bytegleich
-  an, Kopfzeilen des Originals wurden nicht uebernommen.
-- Das lokale Testpaket `4.2.0-test.1` liess sich in einem isolierten Node-RED
-  5.0.12 ueber die Schnittstelle des Palette-Managers ueber 4.1.0 hochladen und
-  lief nach dem Neustart.
+- `npm install`, `npm test`: **168 Tests** mit Nodemailer 11.4.1, davon 7 neu.
+  Am 28. Dezember 2026 schlugen mit dem `lib/mail-options.js` von 4.1.0 fuenf
+  der neuen fehl; die uebrigen zwei sichern, wann kein Reply-To gesetzt wird.
+  Ohne den leeren Textteil schlugen drei fehl.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm outdated`: leeres
+  Ergebnis.
+- `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
+  wie bei 4.1.0; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-4.2.0.tgz`, 25.114 Bytes, `shasum`
+  `69677a950ec3fa0491a67613987f836d4ba0d003`, `integrity`
+  `sha512-M/3AyytNjpvbKGwgIo16as3mMImhRqmSCgkhDbAuRVpUbWhWnIHo3J06pb1xHUJPX+29MDNEzt2Vh0j6WFF5Kw==`.
+  Das Changelog nennt als Datum den 1. Januar 2027 und gehoert zum Tarball:
+  Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **22 Szenarien** mit 201 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`.
+- Dasselbe Tarball liess sich in einem isolierten Node-RED 5.0.12 ueber die
+  Schnittstelle des Palette-Managers hochladen, ueber 4.1.0 und ueber dem
+  Testpaket `4.2.0-test.1`, und lief jeweils nach dem Neustart.
 
-Grenzen: Die CI lief fuer diesen Stand noch nicht. Echte Mailanbieter,
-Mailprogramme und die Oberflaeche des Palette-Managers wurden nicht geprueft.
+Bereits am 28. Dezember 2026, mit demselben Code: Eine Mail, deren einziger
+Inhalt ein PDF ist, wurde mit dem Mailparser des IMAP-Pakets gelesen, verarbeitet
+und wieder gelesen. Das PDF kam bytegleich an, Kopfzeilen des Originals wurden
+nicht uebernommen. Die CI fuer `18a74bf` war im Pull Request 28 und nach dem
+Fast-Forward von `main` unter Node.js 22, 24 und 26 gruen.
+
+**Test durch den Anwender:** Vor dem Merge lief das Testpaket `4.2.0-test.1` in
+der Umgebung des Anwenders; die Rueckmeldung vom 1. Januar 2027 lautete, alle
+Tests seien positiv. Vorgeschlagen waren vier Faelle: Mail nur mit Attachment,
+Antwort auf eine Mail ohne Reply-To, Antwort auf eine Mail mit eigenem Reply-To
+und ein geleertes Reply-To-Feld. Mailanbieter, Mailprogramm und Node-RED-Version
+sind nicht festgehalten. 4.2.0 unterscheidet sich von diesem Testpaket nur in der
+Versionsnummer und der Ueberschrift im Changelog.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, nicht mit dem Praxistest. Die CI lief fuer den
+Stand mit der Version 4.2.0 noch nicht. Der Kontrolllauf `--control` und die
+Editor-Pruefung im Browser wurden nicht wiederholt; in den HTML-Dateien ist nur
+die Hilfe des Send-Nodes geaendert.
 
 ## Bestaetigte Veroeffentlichung
 
@@ -1186,8 +1220,7 @@ Seit der Vorbereitung von 4.1.0 sind es 20 Szenarien mit 185 Einzelpruefungen:
     stehen im Envelope. Ein Objekt ohne `address` und ein Attachment ohne Inhalt
     enden an Ausgang 2 mit erhaltenem Ack-Token und ohne SMTP-Verbindung.
 
-Nach 4.1.0 kamen zwei dazu; zusammen sind es 22 Szenarien mit 201
-Einzelpruefungen:
+Seit der Vorbereitung von 4.2.0 sind es 22 Szenarien mit 201 Einzelpruefungen:
 
 21. Mail nur mit Attachment und ohne Reply-To: Zustellung als `multipart/mixed`,
     Reply-To nennt den Originalabsender, From bleibt der des Kontos. Ein
