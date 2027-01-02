@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 (2027-01-02)
 
 Check your flows before upgrading: a message without a sender address now fails
 on output 2. Set **From** in the SMTP account or in the send node.

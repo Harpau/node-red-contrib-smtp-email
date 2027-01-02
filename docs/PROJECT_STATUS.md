@@ -7,11 +7,18 @@ aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung der naechsten Version (nicht veroeffentlicht)
+## Vorbereitung 4.3.0 (nicht veroeffentlicht)
 
-Stand **1. Januar 2027**, Branch `claude/send-reliability`: die Versandfehler und
-kleineren Fehler, die nach 4.2.0 aus der Revision offen waren. Alle wurden mit
-dem Code von 4.2.0 nachgestellt.
+Stand **2. Januar 2027**: Version 4.3.0 ist vorbereitet (`package.json`,
+`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
+npm veroeffentlicht; `latest` ist dort 4.2.0. Nach der Veroeffentlichung ersetzt
+der bestaetigte Release-Stand im naechsten Abschnitt diesen hier.
+
+4.3.0 behebt die Versandfehler und kleineren Fehler, die nach 4.2.0 aus der
+Revision offen waren. Alle wurden mit dem Code von 4.2.0 nachgestellt. Der Code
+liegt seit dem
+[Pull Request 31](https://github.com/Harpau/node-red-contrib-smtp-email/pull/31)
+auf `main` (`69f1671`).
 
 - **Viele Nachrichten auf einmal:** 50 Nachrichten oeffneten 50 Verbindungen.
   Alle Send-Nodes eines Accounts versenden jetzt zusammen hoechstens drei
@@ -37,22 +44,65 @@ dem Code von 4.2.0 nachgestellt.
 - **Fehlermeldung ohne Text:** Ist `localhost` nicht erreichbar, nennt die Meldung
   den Code, zum Beispiel `ECONNREFUSED`.
 
-`package.json` steht noch auf 4.2.0, das Changelog fuehrt die Aenderungen unter
-**Unreleased**. Als naechste Version ist **4.3.0** festgelegt. Ein lokales
-Testpaket `4.3.0-test.1` liegt im Repository-Verzeichnis und wird nicht
-eingecheckt.
+Die Versionsnummer 4.3.0 hat der Anwender am 1. Januar 2027 gewaehlt. Der Bereich
+`^4.0.0` erfasst sie, `~4.2.x` aus dem Palette-Manager nicht.
 
-Nachweise vom 1. Januar 2027:
+Nodemailer bleibt bei `^11.4.1`. 11.4.1 war am 2. Januar 2027 die neueste
+Version, und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
 
-- `npm test`: 182 von 182 bestanden, 14 davon neu. Mit dem Code von 4.2.0
-  schlagen alle neuen Tests fehl.
-- Praxistest unter Node-RED 5.0.12 und 4.1.20: je 25 Szenarien mit 214
-  Einzelpruefungen, 0 fehlgeschlagen. Mit dem Code von 4.2.0 schlagen die
-  Szenarien 23 bis 25 fehl.
-- Die Frist fuer den Verbindungsaufbau wurde gegen einen stummen Server gemessen:
-  Abbruch nach 30 Sekunden. Eine Begruessung nach 20 Sekunden reicht noch aus.
-- Die Frist von 5 Minuten ist nur als Einstellung geprueft, nicht abgewartet.
-  Gegen Microsoft 365 oder einen anderen echten Anbieter wurde nicht getestet.
+Am 2. Januar 2027 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
+Arbeitsbaum vor dem Commit:
+
+- `npm install`, `npm test`: **182 Tests** mit Nodemailer 11.4.1, davon 14 neu.
+  Am 1. Januar 2027 schlugen mit dem Code von 4.2.0 alle neuen fehl.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm outdated`: leeres
+  Ergebnis.
+- `npm run pack:check` und `npm pack --json`: **13 Paketdateien**, neu ist
+  `lib/send-slots.js`; `git diff --check` ohne Befund. Tarball
+  `compeso-node-red-contrib-smtp-email-4.3.0.tgz`, 28.294 Bytes, `shasum`
+  `eafabb6f2dbcc745e94dc6705dd7bd419b26bdbd`, `integrity`
+  `sha512-6xAi8lODd8FMBRc1VbMe5U/IPyJc6ETMbAdmqttEV4a8T+s+ITZgynSRiQ8QPQWXA6k4W/0vOJCKP4HSAvC52A==`.
+  Das Changelog nennt als Datum den 2. Januar 2027 und gehoert zum Tarball:
+  Aendert sich das Datum, aendert sich die Pruefsumme.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **25 Szenarien** mit 214 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
+  derselben `shasum`.
+- Dasselbe Tarball liess sich in einem isolierten Node-RED 5.0.12 ueber die
+  Schnittstelle des Palette-Managers hochladen, ueber 4.2.0 und ueber dem
+  Testpaket `4.3.0-test.1`, und lief jeweils nach dem Neustart.
+
+Bereits am 1. Januar 2027, mit demselben Code:
+
+- Mit dem Code von 4.2.0 schlagen die Szenarien 23 bis 25 fehl.
+- Gegen einen stummen Testserver brach der Versand nach 30 Sekunden ab. Eine
+  Begruessung nach 20 Sekunden reichte noch aus.
+- Im Editor von Node-RED 5.0.12 blieb `${SMTP_PORT}` nach Oeffnen und
+  Aktualisieren des Kontos erhalten; ungueltige Ports wurden markiert.
+
+Am 2. Januar 2027 mit dem Testpaket in Node-RED 5.0.12 geprueft: `SMTP_PORT`
+wirkt als globale Umgebungsvariable aus den Einstellungen des Editors
+(**Environment**), nicht aber als Variable eines einzelnen Flows, weil das Konto
+zu keinem Flow gehoert.
+
+Die CI fuer `69f1671` war im Pull Request 31 und nach dem Fast-Forward von `main`
+unter Node.js 22, 24 und 26 gruen.
+
+**Test durch den Anwender:** Vor dem Merge lief das Testpaket `4.3.0-test.1` in
+der Umgebung des Anwenders; die Rueckmeldung vom 2. Januar 2027 lautete, alle
+Tests seien positiv. Vorgeschlagen waren sechs Faelle: normale Mail und
+Weiterleitung, etwa zehn Mails auf einmal, Deploy waehrend eines Versands,
+fehlender Absender, Zahl als Betreff und `${SMTP_PORT}` als Port. Mailanbieter
+und Node-RED-Version sind nicht festgehalten. 4.3.0 unterscheidet sich von diesem
+Testpaket nur in der Versionsnummer und der Ueberschrift im Changelog.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, nicht mit dem Praxistest. Die CI lief fuer den
+Stand mit der Version 4.3.0 noch nicht. Die Frist von 5 Minuten ist nur als
+Einstellung geprueft, nicht abgewartet. Die Grenze von drei Verbindungen wurde
+nicht gezielt gegen Microsoft 365 geprueft. Der Kontrolllauf `--control` wurde
+nicht wiederholt.
 
 ## Bestaetigte Veroeffentlichung
 
@@ -1322,8 +1372,7 @@ Seit der Vorbereitung von 4.2.0 sind es 22 Szenarien mit 201 Einzelpruefungen:
     und nach Fehlversand aus, `msg.smtpEmail.error` unterscheidet beides;
     `catch` meldet nichts.
 
-Nach 4.2.0 kamen drei dazu; zusammen sind es 25 Szenarien mit 214
-Einzelpruefungen:
+Seit der Vorbereitung von 4.3.0 sind es 25 Szenarien mit 214 Einzelpruefungen:
 
 23. Zwoelf Nachrichten auf einmal, mit Zahlen als Betreff: alle genau einmal
     zugestellt, hoechstens drei gleichzeitig in Arbeit.
