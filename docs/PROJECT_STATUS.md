@@ -1,24 +1,35 @@
 # Projektstand fuer neue Chats
 
-Zuletzt bestaetigter Release-Stand: **1. Januar 2027**.
+Zuletzt bestaetigter Release-Stand: **2. Januar 2027**.
 
 Dieses Dokument bewahrt Entscheidungen und Pruefergebnisse. Es ersetzt keine
 aktuelle Git-, Registry- oder Sicherheitspruefung. Zuerst den Arbeitsbaum,
 `package.json` und [CHANGELOG.md](../CHANGELOG.md) lesen; neuere lokale Aenderungen
 oder Commits koennen ueber diesen Release-Stand hinausgehen.
 
-## Vorbereitung 4.3.0 (nicht veroeffentlicht)
+## Bestaetigte Veroeffentlichung
 
-Stand **2. Januar 2027**: Version 4.3.0 ist vorbereitet (`package.json`,
-`package-lock.json`, Abschnitt in `CHANGELOG.md`), aber weder getaggt noch auf
-npm veroeffentlicht; `latest` ist dort 4.2.0. Nach der Veroeffentlichung ersetzt
-der bestaetigte Release-Stand im naechsten Abschnitt diesen hier.
+| Eintrag | Bestaetigter Wert |
+| --- | --- |
+| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
+| Release | `4.3.0`, auf npm als `latest` veroeffentlicht |
+| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
+| Release-Tag | `v4.3.0`, annotiert |
+| Release-Commit | `d1474ad61874557840dcccbbf39583c04319cb97` |
+| Produktive Abhaengigkeit | Nodemailer `^11.4.1`; Lockfile: `11.4.1` |
+| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
+| Lizenz | MIT, Copyright 2026 Harald Paulus |
+| Tarball | `compeso-node-red-contrib-smtp-email-4.3.0.tgz`, 28.294 Bytes, 13 Dateien |
+| npm `dist.shasum` (SHA1) | `eafabb6f2dbcc745e94dc6705dd7bd419b26bdbd` |
+| npm `dist.integrity` | `sha512-6xAi8lODd8FMBRc1VbMe5U/IPyJc6ETMbAdmqttEV4a8T+s+ITZgynSRiQ8QPQWXA6k4W/0vOJCKP4HSAvC52A==` |
+
+- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
+- [GitHub-Release v4.3.0](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v4.3.0)
+- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
+- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
 4.3.0 behebt die Versandfehler und kleineren Fehler, die nach 4.2.0 aus der
-Revision offen waren. Alle wurden mit dem Code von 4.2.0 nachgestellt. Der Code
-liegt seit dem
-[Pull Request 31](https://github.com/Harpau/node-red-contrib-smtp-email/pull/31)
-auf `main` (`69f1671`).
+Revision offen waren. Alle wurden mit dem Code von 4.2.0 nachgestellt.
 
 - **Viele Nachrichten auf einmal:** 50 Nachrichten oeffneten 50 Verbindungen.
   Alle Send-Nodes eines Accounts versenden jetzt zusammen hoechstens drei
@@ -47,85 +58,56 @@ auf `main` (`69f1671`).
 Die Versionsnummer 4.3.0 hat der Anwender am 1. Januar 2027 gewaehlt. Der Bereich
 `^4.0.0` erfasst sie, `~4.2.x` aus dem Palette-Manager nicht.
 
-Nodemailer bleibt bei `^11.4.1`. 11.4.1 war am 2. Januar 2027 die neueste
-Version, und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
+Der Release lief ueber zwei Pull Requests. Der Code kam mit dem
+[Pull Request 31](https://github.com/Harpau/node-red-contrib-smtp-email/pull/31)
+auf `main` (`69f1671`), Version, Changelog und Dokumentation mit dem
+[Pull Request 32](https://github.com/Harpau/node-red-contrib-smtp-email/pull/32)
+(`d1474ad`, `chore: release 4.3.0`). Die CI war in beiden und nach jedem
+Fast-Forward von `main` unter Node.js 22, 24 und 26 gruen. Release-Commit, Ziel
+des Tags und Registry-`gitHead` sind derselbe Commit. Die Testnachweise stehen
+unter [Nachgewiesene Tests fuer 4.3.0](#nachgewiesene-tests-fuer-430).
 
-Am 2. Januar 2027 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS, im
-Arbeitsbaum vor dem Commit:
+Der Tag wurde am 2. Januar 2027 um 14:16 UTC gepusht, das Paket um 14:23 UTC
+auf npm veroeffentlicht und der GitHub-Release erst nach bestaetigtem
+npm-Erfolg um 14:23 UTC aus dem Entwurf freigeschaltet. Veroeffentlicht wurde
+aus einem frischen Klon des Tags, dessen `npm pack --dry-run` vorab die
+`shasum` des getesteten Artefakts ergab. Vor dem Publish war die npm-Anmeldung
+abgelaufen (`npm whoami` mit `E401`); der Anwender meldete sich neu an, danach
+gelang der Publish im ersten Versuch. Das CLI meldete den Erfolg, die Registry
+nannte die Version aber erst einige Minuten spaeter. Das von npm abgerufene
+Tarball war bytegleich mit dem getesteten Artefakt, und eine frische Installation
+aus der Registry zog Nodemailer 11.4.1.
 
-- `npm install`, `npm test`: **182 Tests** mit Nodemailer 11.4.1, davon 14 neu.
-  Am 1. Januar 2027 schlugen mit dem Code von 4.2.0 alle neuen fehl.
-- `npm audit`: keine bekannten Sicherheitsluecken. `npm outdated`: leeres
-  Ergebnis.
-- `npm run pack:check` und `npm pack --json`: **13 Paketdateien**, neu ist
-  `lib/send-slots.js`; `git diff --check` ohne Befund. Tarball
-  `compeso-node-red-contrib-smtp-email-4.3.0.tgz`, 28.294 Bytes, `shasum`
-  `eafabb6f2dbcc745e94dc6705dd7bd419b26bdbd`, `integrity`
-  `sha512-6xAi8lODd8FMBRc1VbMe5U/IPyJc6ETMbAdmqttEV4a8T+s+ITZgynSRiQ8QPQWXA6k4W/0vOJCKP4HSAvC52A==`.
-  Das Changelog nennt als Datum den 2. Januar 2027 und gehoert zum Tarball:
-  Aendert sich das Datum, aendert sich die Pruefsumme.
-- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
-  Arbeitsbaum: alle **25 Szenarien** mit 214 Einzelpruefungen bestanden, unter
-  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
-  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
-  derselben `shasum`.
-- Dasselbe Tarball liess sich in einem isolierten Node-RED 5.0.12 ueber die
-  Schnittstelle des Palette-Managers hochladen, ueber 4.2.0 und ueber dem
-  Testpaket `4.3.0-test.1`, und lief jeweils nach dem Neustart.
+Den Katalog-Refresh loeste der Anwender selbst mit **check for update** auf der
+Paketseite aus. Am 2. Januar 2027 um 14:29 UTC zeigten Paketseite und Scorecard
+**4.3.0**; alle zwoelf angezeigten Regeln (P01 bis P07, N01, N02, D01 bis D03)
+trugen einen gruenen Haken. Die Katalogdatei fuer den Palette-Manager nannte zu
+dieser Zeit noch 4.2.0; ihr Stand war von 08:23 UTC, also vor der
+Veroeffentlichung. Die Uebernahme von 4.3.0 wurde nicht abgewartet; die Abfrage
+steht in [RELEASING.md](RELEASING.md), Abschnitt 5.
 
-Bereits am 1. Januar 2027, mit demselben Code:
+Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
+spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
+Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
+feststellen und nicht aus diesem Dokument ableiten.
 
-- Mit dem Code von 4.2.0 schlagen die Szenarien 23 bis 25 fehl.
-- Gegen einen stummen Testserver brach der Versand nach 30 Sekunden ab. Eine
-  Begruessung nach 20 Sekunden reichte noch aus.
-- Im Editor von Node-RED 5.0.12 blieb `${SMTP_PORT}` nach Oeffnen und
-  Aktualisieren des Kontos erhalten; ungueltige Ports wurden markiert.
+### Vorheriger Release 4.2.0
 
-Am 2. Januar 2027 mit dem Testpaket in Node-RED 5.0.12 geprueft: `SMTP_PORT`
-wirkt als globale Umgebungsvariable aus den Einstellungen des Editors
-(**Environment**), nicht aber als Variable eines einzelnen Flows, weil das Konto
-zu keinem Flow gehoert.
-
-Die CI fuer `69f1671` war im Pull Request 31 und nach dem Fast-Forward von `main`
-unter Node.js 22, 24 und 26 gruen.
-
-**Test durch den Anwender:** Vor dem Merge lief das Testpaket `4.3.0-test.1` in
-der Umgebung des Anwenders; die Rueckmeldung vom 2. Januar 2027 lautete, alle
-Tests seien positiv. Vorgeschlagen waren sechs Faelle: normale Mail und
-Weiterleitung, etwa zehn Mails auf einmal, Deploy waehrend eines Versands,
-fehlender Absender, Zahl als Betreff und `${SMTP_PORT}` als Port. Mailanbieter
-und Node-RED-Version sind nicht festgehalten. 4.3.0 unterscheidet sich von diesem
-Testpaket nur in der Versionsnummer und der Ueberschrift im Changelog.
-
-Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
-und 24 deckt allein die CI ab, nicht mit dem Praxistest. Die CI lief fuer den
-Stand mit der Version 4.3.0 noch nicht. Die Frist von 5 Minuten ist nur als
-Einstellung geprueft, nicht abgewartet. Die Grenze von drei Verbindungen wurde
-nicht gezielt gegen Microsoft 365 geprueft. Der Kontrolllauf `--control` wurde
-nicht wiederholt.
-
-## Bestaetigte Veroeffentlichung
+Version 4.2.0 war vom 1. Januar 2027, 17:55 UTC, bis zur Veroeffentlichung
+von 4.3.0 am 2. Januar 2027 `latest`.
 
 | Eintrag | Bestaetigter Wert |
 | --- | --- |
-| npm-Paket | `@compeso/node-red-contrib-smtp-email` |
-| Release | `4.2.0`, auf npm als `latest` veroeffentlicht |
-| GitHub | `Harpau/node-red-contrib-smtp-email`, Branch `main` |
 | Release-Tag | `v4.2.0`, annotiert |
 | Release-Commit | `44e1d50e8b4dd2c8b62e0d8e9895d801804dee7f` |
 | Produktive Abhaengigkeit | Nodemailer `^11.4.1`; Lockfile: `11.4.1` |
-| Mindestversionen | Node.js `>=22.0.0`, Node-RED `>=4.0.0` |
-| Lizenz | MIT, Copyright 2026 Harald Paulus |
 | Tarball | `compeso-node-red-contrib-smtp-email-4.2.0.tgz`, 25.114 Bytes, 12 Dateien |
 | npm `dist.shasum` (SHA1) | `69677a950ec3fa0491a67613987f836d4ba0d003` |
 | npm `dist.integrity` | `sha512-M/3AyytNjpvbKGwgIo16as3mMImhRqmSCgkhDbAuRVpUbWhWnIHo3J06pb1xHUJPX+29MDNEzt2Vh0j6WFF5Kw==` |
 
-- [npm-Paket](https://www.npmjs.com/package/@compeso/node-red-contrib-smtp-email)
 - [GitHub-Release v4.2.0](https://github.com/Harpau/node-red-contrib-smtp-email/releases/tag/v4.2.0)
-- [Node-RED-Katalog](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email)
-- [Node-RED-Scorecard](https://flows.nodered.org/node/@compeso/node-red-contrib-smtp-email/scorecard)
 
-4.2.0 setzt drei Befunde der Revision zum Weiterleiten empfangener Mails um. Die
+4.2.0 setzte drei Befunde der Revision zum Weiterleiten empfangener Mails um. Die
 ersten beiden wurden mit dem Code von 4.1.0 nachgestellt, der dritte in Node-RED.
 
 - **Antworten an den Originalabsender:** Liefert die Standardbelegung von
@@ -170,13 +152,7 @@ Paketseite aus. Am 1. Januar 2027 um 17:57 UTC zeigten Paketseite und Scorecard
 **4.2.0**; alle zwoelf angezeigten Regeln (P01 bis P07, N01, N02, D01 bis D03)
 trugen einen gruenen Haken. Die Katalogdatei fuer den Palette-Manager nannte zu
 dieser Zeit noch 4.1.0; ihr Stand war von 12:35 UTC, also vor der
-Veroeffentlichung. Die Uebernahme von 4.2.0 wurde nicht abgewartet; die Abfrage
-steht in [RELEASING.md](RELEASING.md), Abschnitt 5.
-
-Fuer diesen Release sind keine Veroeffentlichungsschritte mehr offen. Eine
-spaetere Dokumentationsaenderung macht daraus keine erneute npm-Veroeffentlichung.
-Ob der heutige Arbeitsbaum sauber oder mit GitHub synchron ist, immer mit Git
-feststellen und nicht aus diesem Dokument ableiten.
+Veroeffentlichung. Die Fassung vom 2. Januar 2027, 08:23 UTC, nannte 4.2.0.
 
 ### Vorheriger Release 4.1.0
 
@@ -884,6 +860,59 @@ Bei weiteren Aenderungen besonders erhalten:
   einen Zustand waehlt. Oeffnen und Speichern eines importierten Flows setzt
   damit keine Freigabe.
 
+## Nachgewiesene Tests fuer 4.3.0
+
+Am 2. Januar 2027 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
+lokalen Laeufe fanden im Arbeitsbaum vor dem Commit statt; der Release-Commit
+`d1474ad` packt zum selben Tarball. Nodemailer 11.4.1 war die neueste Version,
+und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
+
+- `npm install`, `npm test`: **182 Tests** mit Nodemailer 11.4.1, davon 14 neu.
+  Am 1. Januar 2027 schlugen mit dem Code von 4.2.0 alle neuen fehl.
+- `npm audit`: keine bekannten Sicherheitsluecken. `npm outdated`: leeres
+  Ergebnis.
+- `npm run pack:check` und `npm pack --json`: **13 Paketdateien**, neu ist
+  `lib/send-slots.js`; `git diff --check` ohne Befund. `shasum` wie in der
+  Tabelle unter [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+- CI in den Pull Requests 31 und 32 und nach dem Push auf `main` (`d1474ad`):
+  gruen unter Node.js 22, 24 und 26.
+- Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
+  Arbeitsbaum: alle **25 Szenarien** mit 214 Einzelpruefungen bestanden, unter
+  **Node-RED 5.0.12** und mit `--node-red 4` unter **Node-RED 4.1.20**, jeweils
+  mit **Nodemailer 11.4.1**. Das Kommando packte dabei das Tarball mit
+  der `shasum` aus derselben Tabelle.
+- Dasselbe Tarball liess sich in einem isolierten Node-RED 5.0.12 ueber die
+  Schnittstelle des Palette-Managers hochladen, ueber 4.2.0 und ueber dem
+  Testpaket `4.3.0-test.1`, und lief jeweils nach dem Neustart.
+
+Bereits am 1. Januar 2027, mit demselben Code:
+
+- Mit dem Code von 4.2.0 schlagen die Szenarien 23 bis 25 fehl.
+- Gegen einen stummen Testserver brach der Versand nach 30 Sekunden ab. Eine
+  Begruessung nach 20 Sekunden reichte noch aus.
+- Im Editor von Node-RED 5.0.12 blieb `${SMTP_PORT}` nach Oeffnen und
+  Aktualisieren des Kontos erhalten; ungueltige Ports wurden markiert.
+
+Am 2. Januar 2027 mit dem Testpaket in Node-RED 5.0.12 geprueft: `SMTP_PORT`
+wirkt als globale Umgebungsvariable aus den Einstellungen des Editors
+(**Environment**), nicht aber als Variable eines einzelnen Flows, weil das Konto
+zu keinem Flow gehoert.
+
+**Test durch den Anwender:** Vor dem Merge lief das Testpaket `4.3.0-test.1` in
+der Umgebung des Anwenders; die Rueckmeldung vom 2. Januar 2027 lautete, alle
+Tests seien positiv. Vorgeschlagen waren sechs Faelle: normale Mail und
+Weiterleitung, etwa zehn Mails auf einmal, Deploy waehrend eines Versands,
+fehlender Absender, Zahl als Betreff und `${SMTP_PORT}` als Port. Mailanbieter
+und Node-RED-Version sind nicht festgehalten. 4.3.0 unterscheidet sich von diesem
+Testpaket nur in der Versionsnummer und der Ueberschrift im Changelog.
+
+Grenzen: Lokal stand nur Node.js 26.12.1 unter macOS zur Verfuegung; Node.js 22
+und 24 deckt allein die CI ab, nicht mit dem Praxistest. Das Paket von npm wurde
+installiert, aber nicht erneut in Node-RED gestartet. Die Frist von 5 Minuten ist
+nur als Einstellung geprueft, nicht abgewartet. Die Grenze von drei Verbindungen
+wurde nicht gezielt gegen Microsoft 365 geprueft. Der Kontrolllauf `--control`
+wurde nicht wiederholt.
+
 ## Nachgewiesene Tests fuer 4.2.0
 
 Am 1. Januar 2027 erfolgreich, lokal unter **Node.js 26.12.1** auf macOS. Die
@@ -899,7 +928,7 @@ und das Nodemailer-Repository nannte dafuer kein offenes Advisory.
   Ergebnis.
 - `npm run pack:check` und `npm pack --json`: **12 Paketdateien**, dieselben
   wie bei 4.1.0; `git diff --check` ohne Befund. `shasum` wie in der Tabelle
-  unter [Bestaetigte Veroeffentlichung](#bestaetigte-veroeffentlichung).
+  unter [Vorheriger Release 4.2.0](#vorheriger-release-420).
 - CI in den Pull Requests 28 und 29 und nach dem Push auf `main` (`44e1d50`):
   gruen unter Node.js 22, 24 und 26.
 - Praxistest mit dem [Praxistest-Kommando](#praxistest-kommando) aus dem
